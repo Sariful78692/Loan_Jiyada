@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - Loan Management</title>
     <link rel="stylesheet" href="css/common.css?v=20261015-colorful-loaders-1">
-  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20261127-professional-dashboard-1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body>
+<body class="dashboard-page">
   <div class="app-container">
     <!-- Sidebar -->
     <aside class="sidebar">
@@ -41,7 +41,10 @@
 
     <main class="main-content">
       <section class="content-section">
-        <h1>Dashboard</h1>
+        <header class="dashboard-hero">
+          <div><span class="dashboard-eyebrow">LOAN MANAGEMENT</span><h1>Dashboard</h1><p>Overview of your active loans, collections and customer portfolio.</p></div>
+          <div class="dashboard-hero-mark" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></div>
+        </header>
         
         <!-- Customer Stats Cards -->
         <div class="dashboard-cards">
@@ -67,7 +70,7 @@
           </div>
         </div>
 
-        <section class="group-loan-overview" aria-labelledby="group-loan-overview-title">
+        <section class="group-loan-overview dashboard-panel" aria-labelledby="group-loan-overview-title">
           <div class="group-loan-overview-header">
             <h2 id="group-loan-overview-title">Group Loan Overview</h2>
             <div class="group-customer-total"><span>Total Group Customers</span><strong id="group-customer-total">0</strong></div>
@@ -76,7 +79,7 @@
         </section>
 
         <!-- 🟢 RD Loan Box (এর ভেতরে ৩টি কার্ড থাকবে) -->
-        <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 30px; margin-top: 30px;">
+        <div class="rd-overview-panel" style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 30px; margin-top: 30px;">
             <h2 style="margin: 0 0 15px 5px; font-size: 18px; color: #0284c7; border-left: 4px solid #0ea5e9; padding-left: 10px;">RD Overview</h2>
             
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
