@@ -64,14 +64,19 @@ async function loadDashboardData() {
 // ============================================================
 function applyChartDefaults() {
   if (typeof Chart === "undefined") return;
-  Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
-  Chart.defaults.color = "#64748b";
+  Chart.defaults.font.family = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = "#73788d";
   Chart.defaults.plugins.legend.labels.usePointStyle = true;
-  Chart.defaults.plugins.legend.labels.padding = 16;
-  Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
-  Chart.defaults.plugins.tooltip.padding = 10;
-  Chart.defaults.plugins.tooltip.cornerRadius = 8;
-  Chart.defaults.plugins.tooltip.titleFont = { weight: "600" };
+  Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.legend.labels.boxHeight = 8;
+  Chart.defaults.plugins.legend.labels.padding = 18;
+  Chart.defaults.plugins.tooltip.backgroundColor = "#282343";
+  Chart.defaults.plugins.tooltip.padding = 12;
+  Chart.defaults.plugins.tooltip.cornerRadius = 10;
+  Chart.defaults.plugins.tooltip.titleFont = { family: "'Plus Jakarta Sans', sans-serif", weight: "700" };
+  Chart.defaults.plugins.tooltip.bodyFont = { family: "'Plus Jakarta Sans', sans-serif", weight: "500" };
 }
 
 function makeGradient(ctx, colorStart, colorEnd, height = 300) {
@@ -160,16 +165,18 @@ function updateRDLoanMetrics(activeCustomers, allCollections) {
             makeGradient(pieCtx, "#10b981", "#059669"),
             makeGradient(pieCtx, "#f43f5e", "#e11d48")
           ],
-          borderWidth: 0,
-          hoverOffset: 10,
-          spacing: 3
+          borderWidth: 3,
+          borderColor: "#ffffff",
+          borderRadius: 5,
+          hoverOffset: 8,
+          spacing: 2
         }]
       },
       options: {
         responsive: true,
-        cutout: "68%",
+        cutout: "70%",
         plugins: {
-          legend: { position: "bottom" },
+          legend: { position: "bottom", labels: { padding: 20, usePointStyle: true } },
           tooltip: {
             callbacks: {
               label: (ctxItem) => ` ${ctxItem.label}: ₹ ${ctxItem.raw.toLocaleString('en-IN')}`
@@ -247,15 +254,17 @@ function updateDashboardCharts(activeCustomers, goldLoanCount = 0, groupCustomer
         datasets: [{
           data: Object.values(loanCounts),
           backgroundColor: loanColors,
-          borderWidth: 0,
-          hoverOffset: 10,
-          spacing: 3
+          borderWidth: 3,
+          borderColor: "#ffffff",
+          borderRadius: 5,
+          hoverOffset: 8,
+          spacing: 2
         }]
       },
       options: {
         responsive: true,
-        cutout: "60%",
-        plugins: { legend: { position: "bottom" } }
+        cutout: "66%",
+        plugins: { legend: { position: "bottom", labels: { padding: 20, usePointStyle: true } } }
       }
     });
   }
@@ -266,24 +275,47 @@ function updateDashboardCharts(activeCustomers, goldLoanCount = 0, groupCustomer
     const groupCtx = groupCanvas.getContext("2d");
     if (groupChartInstance) groupChartInstance.destroy();
 
+    const groupPalette = [
+      ["#9b7af2", "#7254df"],
+      ["#ff91a3", "#f26986"],
+      ["#42d4c0", "#16b49f"],
+      ["#65b8f5", "#388ce2"],
+      ["#ffc66e", "#f2a33b"]
+    ];
+    const groupNames = Object.keys(groupCounts);
+
     groupChartInstance = new Chart(groupCtx, {
       type: "bar",
       data: {
-        labels: Object.keys(groupCounts),
+        labels: groupNames,
         datasets: [{
           label: "Total Customers",
           data: Object.values(groupCounts),
-          backgroundColor: makeGradient(groupCtx, "#38bdf8", "#0ea5e9"),
-          borderRadius: 8,
-          maxBarThickness: 42
+          backgroundColor: groupNames.map((_, index) => {
+            const colors = groupPalette[index % groupPalette.length];
+            return makeGradient(groupCtx, colors[0], colors[1]);
+          }),
+          borderRadius: 7,
+          borderSkipped: false,
+          maxBarThickness: 38,
+          categoryPercentage: .68,
+          barPercentage: .78
         }]
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: "#f1f5f9" } },
-          x: { grid: { display: false } }
+          y: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, color: "#85899b", padding: 8 },
+            grid: { color: "#f0eef6", drawBorder: false }
+          },
+          x: {
+            ticks: { color: "#73788d", padding: 8 },
+            grid: { display: false, drawBorder: false }
+          }
         }
       }
     });

@@ -345,6 +345,7 @@ body.dashboard-page .chart-card h3 {
   font-weight: 750;
 }
 body.dashboard-page .chart-card canvas {
+  height: 245px !important;
   border-radius: 10px;
 }
 body.dashboard-page .chart-card:last-child { min-height: 310px; }
