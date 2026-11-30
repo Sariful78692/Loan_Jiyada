@@ -491,10 +491,10 @@ function addAccountMenu() {
   const sidebar = document.querySelector(".sidebar");
   if (!sidebar || sidebar.querySelector(".sidebar-account")) return;
 
-  if (!document.querySelector('link[href="css/account-menu.css"]')) {
+  if (!document.querySelector('link[href^="css/account-menu.css"]')) {
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
-    stylesheet.href = "css/account-menu.css";
+    stylesheet.href = "css/account-menu.css?v=20261130-purple-account-actions-1";
     document.head.appendChild(stylesheet);
   }
 

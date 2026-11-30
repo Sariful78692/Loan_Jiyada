@@ -112,3 +112,74 @@
 .account-action.logout:hover i {
   transform: translateX(3px) rotate(0deg);
 }
+
+/* Polished purple account actions for the shared light sidebar theme. */
+html:not([data-theme="dark"]) .sidebar-account {
+  border-top-color: #ece8f5;
+}
+html:not([data-theme="dark"]) .account-user {
+  border-radius: 10px;
+}
+html:not([data-theme="dark"]) .account-user:hover {
+  background: #f6f3ff;
+}
+html:not([data-theme="dark"]) .account-user i {
+  color: #8a7bc4;
+}
+html:not([data-theme="dark"]) .account-user:hover i {
+  color: #7657e8;
+}
+html:not([data-theme="dark"]) .account-user div {
+  color: #36405a;
+}
+html:not([data-theme="dark"]) .account-user:hover div {
+  color: #30245f;
+}
+html:not([data-theme="dark"]) .account-user span {
+  color: #8992a6;
+}
+html:not([data-theme="dark"]) .account-actions {
+  gap: 8px;
+}
+html:not([data-theme="dark"]) .account-action {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #e3dcf7;
+  border-radius: 9px;
+  background: #f5f2ff;
+  color: #6047bd;
+  box-shadow: 0 2px 5px rgba(65, 48, 127, .045);
+  transition: transform .2s ease, background .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+html:not([data-theme="dark"]) .account-action i {
+  color: #7657e8;
+}
+html:not([data-theme="dark"]) .account-action:hover {
+  transform: translateY(-2px);
+  border-color: #7657e8;
+  background: linear-gradient(135deg, #8065e8, #674bd0);
+  color: #fff;
+  box-shadow: 0 7px 15px rgba(103, 75, 208, .24);
+}
+html:not([data-theme="dark"]) .account-action:hover i {
+  color: #fff;
+}
+html:not([data-theme="dark"]) .account-action.logout {
+  border-color: #d9cff7;
+  background: linear-gradient(135deg, #7657e8, #6246cc);
+  color: #fff;
+}
+html:not([data-theme="dark"]) .account-action.logout i {
+  color: #fff;
+}
+html:not([data-theme="dark"]) .account-action.logout:hover {
+  transform: translateY(-2px);
+  border-color: #5035b2;
+  background: linear-gradient(135deg, #684bd0, #5035b2);
+  color: #fff;
+  box-shadow: 0 8px 17px rgba(80, 53, 178, .3);
+}
+html:not([data-theme="dark"]) .account-action:focus-visible {
+  outline: 3px solid rgba(118, 87, 232, .2);
+  outline-offset: 2px;
+}

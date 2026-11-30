@@ -334,6 +334,20 @@ span, div, p, a, label {
   border-right-color: #d946ef;
   box-shadow: 0 0 10px rgba(99, 102, 241, .15);
 }
+
+/* Shared fixed accent border for every page, inset from the viewport edges. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  z-index: 1000;
+  height: 5px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #4f46e5, #6366f1 55%, #818cf8);
+  pointer-events: none;
+}
 #report-table-body .report-loading-spinner {
   border-color: #ddd6fe !important;
   border-top-color: #06b6d4 !important;
@@ -377,3 +391,113 @@ span, div, p, a, label {
 #app-page-loader .loader-dots span:nth-child(1) { background: #67e8f9 !important; }
 #app-page-loader .loader-dots span:nth-child(2) { background: #c4b5fd !important; }
 #app-page-loader .loader-dots span:nth-child(3) { background: #f0abfc !important; }
+
+/* ============================================================
+   Shared light-indigo admin theme
+   Apply the reference's clean lavender/white style consistently
+   across every screen that loads common.css.
+   ============================================================ */
+html:not([data-theme="dark"]) body {
+  background: #f5f6fb;
+  color: #27324b;
+}
+html:not([data-theme="dark"]) .main-content {
+  background: #f5f6fb;
+}
+html:not([data-theme="dark"]) .sidebar {
+  background: linear-gradient(180deg, #fff 0%, #fbfaff 100%);
+  color: #59627a;
+  border-right: 1px solid #eceaf5;
+  box-shadow: 4px 0 18px rgba(42, 35, 82, .045);
+  scrollbar-color: #d8d3e8 transparent;
+}
+html:not([data-theme="dark"]) .sidebar .brand {
+  border-bottom-color: #eeebf5;
+}
+html:not([data-theme="dark"]) .sidebar .brand h2 {
+  background: none;
+  color: #3d356f;
+}
+html:not([data-theme="dark"]) .sidebar .brand h2::before {
+  background: #7657e8;
+  box-shadow: 0 0 0 4px rgba(118, 87, 232, .12);
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link,
+html:not([data-theme="dark"]) .sidebar .submenu li a {
+  color: #626b82 !important;
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link > i:first-child {
+  color: #7657e8 !important;
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 600;
+}
+html:not([data-theme="dark"]) .sidebar .nav-link::before {
+  background: linear-gradient(90deg, rgba(118, 87, 232, .09), rgba(118, 87, 232, 0));
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link:hover,
+html:not([data-theme="dark"]) .sidebar .submenu li a:hover {
+  color: #4e3ab0 !important;
+  background: #f5f2ff;
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link:hover > i:first-child {
+  color: #684bd0 !important;
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link.active,
+html:not([data-theme="dark"]) .sidebar .submenu li a.active {
+  color: #4e3ab0 !important;
+  border-color: #e8e0ff;
+  background: linear-gradient(100deg, #f0ebff, #f8f6ff);
+  font-weight: 700;
+}
+html:not([data-theme="dark"]) .sidebar .nav-menu > .nav-item > .nav-link.active::after,
+html:not([data-theme="dark"]) .sidebar .submenu li a.active::after {
+  background: #7657e8;
+  box-shadow: 0 0 8px rgba(118, 87, 232, .24);
+}
+html:not([data-theme="dark"]) .sidebar .submenu {
+  border-left-color: #e8e3f3;
+}
+html:not([data-theme="dark"]) .sidebar > div:last-child,
+html:not([data-theme="dark"]) .sidebar .sidebar-footer {
+  border-top-color: #eeebf5;
+}
+html:not([data-theme="dark"]) .sidebar::-webkit-scrollbar-thumb {
+  background: #d8d3e8;
+}
+html:not([data-theme="dark"]) .mobile-menu-toggle {
+  color: #684bd0;
+  background: #f2eeff;
+  border-color: #e2d9ff;
+}
+html:not([data-theme="dark"]) .content-section > h1,
+html:not([data-theme="dark"]) .content-section #page-title,
+html:not([data-theme="dark"]) #report-heading,
+html:not([data-theme="dark"]) .settings-header > h1 {
+  border-color: #e7e1f5;
+  border-top-color: #8b6ce8;
+  border-left-color: #7657e8;
+  border-radius: 12px;
+  background: linear-gradient(105deg, #f0ebff 0%, #f7f5ff 52%, #fff 100%);
+  box-shadow: 0 5px 16px rgba(74, 53, 140, .07);
+  color: #282343;
+}
+html:not([data-theme="dark"]) .form-card,
+html:not([data-theme="dark"]) .settings-card,
+html:not([data-theme="dark"]) .table-container,
+html:not([data-theme="dark"]) .chart-card,
+html:not([data-theme="dark"]) .content-card,
+html:not([data-theme="dark"]) .report-card,
+html:not([data-theme="dark"]) .customer-card {
+  border-color: #e8e7f0;
+  border-radius: 13px;
+  box-shadow: 0 5px 18px rgba(38, 35, 72, .055);
+}
+html:not([data-theme="dark"]) input:focus,
+html:not([data-theme="dark"]) select:focus,
+html:not([data-theme="dark"]) textarea:focus {
+  border-color: #9b83ee;
+  outline: 3px solid rgba(118, 87, 232, .12);
+}

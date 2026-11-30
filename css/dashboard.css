@@ -138,55 +138,6 @@ body.dashboard-page .content-section { max-width:1500px; margin:0 auto; }
 @media (max-width:720px) { .dashboard-hero { padding:18px; } .dashboard-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .charts-container { grid-template-columns:1fr; } .chart-card:last-child { grid-column:auto; } }
 @media (max-width:420px) { .dashboard-hero { align-items:flex-start; } .dashboard-hero-mark { width:42px;height:42px;flex-basis:42px; } .dashboard-cards .stat-card { padding:13px 10px; } .dashboard-cards .stat-icon { width:36px;height:36px;flex-basis:36px;margin-right:8px;font-size:15px; } .dashboard-cards .stat-value { font-size:20px; } .rd-overview-panel > div { grid-template-columns:1fr!important; } }
 
-/* Refined dashboard navigation cards; keep the shared navy sidebar colors. */
-body.dashboard-page .sidebar .nav-item { margin: 0 0 6px; }
-body.dashboard-page .sidebar .nav-menu > .nav-item > .nav-link {
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 11px 13px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  font-weight: 600;
-}
-body.dashboard-page .sidebar .nav-menu > .nav-item > .nav-link::before {
-  inset: 0;
-  border-radius: 10px;
-}
-body.dashboard-page .sidebar .nav-menu > .nav-item > .nav-link:hover {
-  border-color: rgba(165, 180, 252, .14);
-  background: rgba(148, 163, 184, .08);
-  transform: translateX(2px);
-}
-body.dashboard-page .sidebar .nav-menu > .nav-item > .nav-link.active {
-  border-color: rgba(129, 140, 248, .2);
-  background: linear-gradient(100deg, rgba(99, 102, 241, .2), rgba(99, 102, 241, .08));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
-}
-body.dashboard-page .sidebar .submenu {
-  margin-left: 18px;
-  padding-left: 11px;
-}
-body.dashboard-page .sidebar .submenu li a {
-  border-radius: 8px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-/* Match the dashboard header to the sidebar's navy surface. */
-body.dashboard-page .dashboard-hero {
-  border-color: #26324a;
-  background: linear-gradient(115deg, #111827 0%, #151d34 100%);
-  box-shadow: 0 10px 26px rgba(17, 24, 39, .14);
-}
-body.dashboard-page .dashboard-hero h1 { color: #f8fafc; }
-body.dashboard-page .dashboard-hero p { color: #b8c3d8; }
-body.dashboard-page .dashboard-eyebrow { color: #a5b4fc; }
-body.dashboard-page .dashboard-hero-mark {
-  border-color: rgba(165, 180, 252, .24);
-  background: rgba(99, 102, 241, .16);
-  color: #c7d2fe;
-}
-
 /* Clearer, more polished interiors for the five dashboard summary cards. */
 body.dashboard-page .dashboard-cards .stat-card {
   min-height: 82px;
@@ -304,4 +255,126 @@ body.dashboard-page .group-breakdown-card strong {
   color: #4f46e5;
   font-size: 17px;
 }
+
+/* Keep the dashboard hero aligned with the shared lavender page headers. */
+body.dashboard-page .dashboard-hero {
+  border-color: #e7e1f5;
+  background: linear-gradient(110deg, #f0ebff 0%, #f8f6ff 58%, #f0faf7 100%);
+  box-shadow: 0 8px 22px rgba(74, 53, 140, .075);
+}
+body.dashboard-page .dashboard-hero h1 { color: #282343; }
+body.dashboard-page .dashboard-hero p { color: #68738e; }
+body.dashboard-page .dashboard-eyebrow { color: #684bd0; }
+body.dashboard-page .dashboard-hero-mark {
+  border-color: #ddd4ff;
+  background: linear-gradient(135deg, #f0ebff, #e6eaff);
+  color: #684bd0;
+}
+
+/* Saturated, reference-inspired metric cards with soft decorative rings. */
+body.dashboard-page .dashboard-cards .stat-card {
+  min-height: 82px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-left: 4px solid rgba(255, 255, 255, .7);
+  background: linear-gradient(125deg, #6657e8 0%, #5144cf 100%);
+  box-shadow: 0 9px 20px rgba(72, 63, 166, .2);
+}
+body.dashboard-page .dashboard-cards .stat-card::before {
+  content: "";
+  position: absolute;
+  top: -48px;
+  right: -28px;
+  width: 118px;
+  height: 118px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 15px rgba(255, 255, 255, .045), 0 0 0 31px rgba(255, 255, 255, .03);
+  pointer-events: none;
+}
+body.dashboard-page .dashboard-cards .stat-card::after {
+  background: #fff;
+  opacity: .08;
+}
+body.dashboard-page .dashboard-cards .stat-card.border-yellow {
+  background: linear-gradient(125deg, #4ca9f5 0%, #357fe0 100%);
+  box-shadow: 0 9px 20px rgba(53, 127, 224, .2);
+}
+body.dashboard-page .dashboard-cards .stat-card.border-green {
+  background: linear-gradient(125deg, #35d0bb 0%, #13ad9d 100%);
+  box-shadow: 0 9px 20px rgba(19, 173, 157, .19);
+}
+body.dashboard-page .dashboard-cards .stat-card.border-red {
+  background: linear-gradient(125deg, #ff8a9a 0%, #f3627f 100%);
+  box-shadow: 0 9px 20px rgba(243, 98, 127, .19);
+}
+body.dashboard-page .dashboard-cards .stat-card.border-purple {
+  background: linear-gradient(125deg, #9a6df0 0%, #7753d5 100%);
+  box-shadow: 0 9px 20px rgba(119, 83, 213, .2);
+}
+body.dashboard-page .dashboard-cards .stat-icon {
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+body.dashboard-page .dashboard-cards .stat-title { color: rgba(255, 255, 255, .82); }
+body.dashboard-page .dashboard-cards .stat-value { color: #fff; }
+body.dashboard-page .dashboard-cards .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 25px rgba(49, 53, 110, .24);
+}
+
+/* White chart panels echo the reference's spacious analytics cards. */
+body.dashboard-page .charts-container { gap: 18px; }
+body.dashboard-page .chart-card {
+  min-height: 320px;
+  padding: 20px 21px;
+  border: 1px solid #e9e5f2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 7px 22px rgba(39, 34, 76, .065);
+}
+body.dashboard-page .chart-card h3 {
+  margin: 0 0 17px;
+  padding: 2px 0 12px 11px;
+  border-bottom: 1px solid #f0edf6;
+  border-left: 3px solid #8b6ce8;
+  color: #302b4b;
+  font-size: 14px;
+  font-weight: 750;
+}
+body.dashboard-page .chart-card canvas {
+  border-radius: 10px;
+}
+body.dashboard-page .chart-card:last-child { min-height: 310px; }
+
+/* Reference-style vibrant gradients for the three RD summary cards. */
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(1) {
+  border-color: rgba(255, 255, 255, .3) !important;
+  background: linear-gradient(125deg, #4da9f5, #347ddd) !important;
+  color: #fff !important;
+  box-shadow: 0 9px 20px rgba(53, 125, 221, .2) !important;
+}
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(2) {
+  border-color: rgba(255, 255, 255, .3) !important;
+  background: linear-gradient(125deg, #37d0b8, #10aa98) !important;
+  color: #fff !important;
+  box-shadow: 0 9px 20px rgba(16, 170, 152, .19) !important;
+}
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(3) {
+  border-color: rgba(255, 255, 255, .3) !important;
+  background: linear-gradient(125deg, #ff9a69, #f06c53) !important;
+  color: #fff !important;
+  box-shadow: 0 9px 20px rgba(240, 108, 83, .18) !important;
+}
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(1) h3,
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(1) p,
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(2) h3,
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(2) p,
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(3) h3,
+body.dashboard-page .rd-overview-panel .rd-card:nth-child(3) p {
+  color: #fff !important;
+}
+
 
