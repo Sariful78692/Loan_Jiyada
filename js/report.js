@@ -12,12 +12,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     document.getElementById("reportFilter").value = currentReportType;
   }
   buildReportTypeMenu(currentReportType);
-  if (window.location.pathname.toLowerCase().endsWith("collectionreport.html")) {
-    const today = new Date();
-    const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    document.getElementById("startDate").value = todayValue;
-    document.getElementById("endDate").value = todayValue;
-  }
   await fetchReportData();
   if (currentReportType === "goldEmiPayments") changeReportType();
 });
@@ -742,23 +736,73 @@ function renderCollectionsTable(data, status) {
     if (isEmiPaymentReport && loanType.toLowerCase() === "rd loan") return false;
     if (!isEmiPaymentReport && loanTypeFilter !== "All" && loanType !== loanTypeFilter) return false;
     const collectionDate = normalizeReportDate(item["Collection Date"]);
-    const collectionYear = collectionDate ? collectionDate.slice(0, 4) : "";
+    const paidDate = isCollectionReportPage
+      ? (normalizeReportDate(item.Timestamp) || collectionDate)
+      : collectionDate;
+    const collectionYear = paidDate ? paidDate.slice(0, 4) : "";
     if (filterYear !== "All" && collectionYear !== filterYear) return false;
-    if (startDate && (!collectionDate || collectionDate < startDate)) return false;
-    if (endDate && (!collectionDate || collectionDate > endDate)) return false;
+    if (startDate && (!paidDate || paidDate < startDate)) return false;
+    if (endDate && (!paidDate || paidDate > endDate)) return false;
     return !searchText || [item["Collection ID"], item["Customer ID"], item["Customer Name"], item["Loan Type"], item["Amount"], formatDate(item["Collection Date"])].some(value => String(value || "").toLowerCase().includes(searchText));
   });
+  let reportRows = filteredCollections;
+  if (isCollectionReportPage) {
+    const paymentBatches = new Map();
+    filteredCollections.forEach((item, index) => {
+      const rawTimestamp = item.Timestamp;
+      const parsedTimestamp = rawTimestamp instanceof Date
+        ? rawTimestamp.getTime()
+        : Date.parse(String(rawTimestamp || ""));
+      const timestampKey = Number.isFinite(parsedTimestamp)
+        ? String(parsedTimestamp)
+        : String(item["Collection ID"] || `row-${index}`);
+      const batchKey = [timestampKey, String(item["Customer ID"] || "").trim(), String(item["Loan Type"] || "").trim().toLowerCase()].join("|");
+      const collectionDate = normalizeReportDate(item["Collection Date"]);
+      let batch = paymentBatches.get(batchKey);
+      if (!batch) {
+        batch = {
+          ...item,
+          _paidDate: normalizeReportDate(item.Timestamp) || collectionDate,
+          _firstInstallmentDate: collectionDate,
+          _lastInstallmentDate: collectionDate,
+          _batchAmount: 0,
+          _collectionIds: []
+        };
+        paymentBatches.set(batchKey, batch);
+      }
+      if (collectionDate && (!batch._firstInstallmentDate || collectionDate < batch._firstInstallmentDate)) batch._firstInstallmentDate = collectionDate;
+      if (collectionDate && (!batch._lastInstallmentDate || collectionDate > batch._lastInstallmentDate)) batch._lastInstallmentDate = collectionDate;
+      batch._batchAmount += Number(String(item.Amount || 0).replace(/[^0-9.-]/g, "")) || 0;
+      if (item["Collection ID"]) batch._collectionIds.push(String(item["Collection ID"]));
+    });
+    reportRows = Array.from(paymentBatches.values()).map(batch => {
+      const fromDate = batch._firstInstallmentDate;
+      const toDate = batch._lastInstallmentDate;
+      const dateRange = fromDate
+        ? `${formatDate(fromDate)}${toDate && toDate !== fromDate ? ` – ${formatDate(toDate)}` : ""}`
+        : "N/A";
+      const firstId = batch._collectionIds[0] || batch["Collection ID"] || "N/A";
+      const batchId = firstId.replace(/^(COLL-\d+)(?:-\d+-\d+)?$/, "$1");
+      return {
+        ...batch,
+        "Collection ID": batchId,
+        "Collection Date": batch._paidDate || batch["Collection Date"],
+        "Payment Date Range": dateRange,
+        Amount: batch._batchAmount
+      };
+    });
+  }
   const pageSizeSelect = document.getElementById("reportPageSize");
-  const pageSize = pageSizeSelect?.value === "all" ? Math.max(filteredCollections.length, 1) : Number(pageSizeSelect?.value || 50);
-  const pageCount = Math.max(1, Math.ceil(filteredCollections.length / pageSize));
+  const pageSize = pageSizeSelect?.value === "all" ? Math.max(reportRows.length, 1) : Number(pageSizeSelect?.value || 50);
+  const pageCount = Math.max(1, Math.ceil(reportRows.length / pageSize));
   currentReportPage = Math.min(Math.max(1, currentReportPage), pageCount);
   const firstIndex = (currentReportPage - 1) * pageSize;
-  const pageCollections = filteredCollections.slice(firstIndex, firstIndex + pageSize);
+  const pageCollections = reportRows.slice(firstIndex, firstIndex + pageSize);
   const customersById = new Map(allCustomersData.map(customer => [String(customer["ID"] || "").trim(), customer]));
   
   headerRow.innerHTML = `
     <th style="padding: 12px; white-space: nowrap;">SL No</th>
-    <th style="padding: 12px;">Collection ID</th>
+    ${isCollectionReportPage ? '' : '<th style="padding: 12px;">Collection ID</th>'}
     <th style="padding: 12px; white-space: nowrap;">Customer ID</th>
     <th style="padding: 12px;">Customer Name</th>
     <th style="padding: 12px;">Loan Type</th>
@@ -771,8 +815,8 @@ function renderCollectionsTable(data, status) {
   `;
 
   tbody.innerHTML = "";
-  if (filteredCollections.length === 0) {
-    const columnCount = (status === "Closed" ? 11 : 10) - (showLoanDates ? 0 : 2) + (showPaymentDateRange ? 1 : 0) - (showActions ? 0 : 1);
+  if (reportRows.length === 0) {
+    const columnCount = (status === "Closed" ? 11 : 10) - (showLoanDates ? 0 : 2) + (showPaymentDateRange ? 1 : 0) - (showActions ? 0 : 1) - (isCollectionReportPage ? 1 : 0);
     tbody.innerHTML = `<tr><td colspan="${columnCount}" style="text-align: center; padding: 20px; color: #64748b;">No ${status.toLowerCase()} collection records found.</td></tr>`;
   }
 
@@ -806,7 +850,7 @@ function renderCollectionsTable(data, status) {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td style="padding: 10px 15px; white-space: nowrap;">${firstIndex + index + 1}</td>
-      <td style="padding: 10px 15px;">${item["Collection ID"] || "N/A"}</td>
+      ${isCollectionReportPage ? '' : `<td style="padding: 10px 15px;">${item["Collection ID"] || "N/A"}</td>`}
       <td style="padding: 10px 15px; white-space: nowrap;">${customerId || "N/A"}</td>
       <td style="padding: 10px 15px; font-weight: 500;">${item["Customer Name"] || "N/A"}</td>
       <td style="padding: 10px 15px; font-weight: bold; color: #0284c7;">${String(item["Loan Type"] || "N/A").trim().toLowerCase() === "rd loan" ? "RD" : (item["Loan Type"] || "N/A")}</td>
@@ -826,7 +870,7 @@ function renderCollectionsTable(data, status) {
   if (totalLabel) totalLabel.textContent = isEmiPaymentReport ? "Total EMI Payment" : "Total Collection";
   if (totalDisplay) totalDisplay.textContent = "₹ " + total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pageInfo = document.getElementById("reportPageInfo");
-  if (pageInfo) pageInfo.textContent = `Showing ${filteredCollections.length ? firstIndex + 1 : 0}–${Math.min(firstIndex + pageCollections.length, filteredCollections.length)} of ${filteredCollections.length}`;
+  if (pageInfo) pageInfo.textContent = `Showing ${reportRows.length ? firstIndex + 1 : 0}–${Math.min(firstIndex + pageCollections.length, reportRows.length)} of ${reportRows.length}`;
   const prevButton = document.getElementById("reportPrevPage");
   const nextButton = document.getElementById("reportNextPage");
   if (prevButton) prevButton.disabled = pageSizeSelect?.value === "all" || currentReportPage <= 1;
@@ -1065,15 +1109,8 @@ function filterTableAndCalculateTotal() {
 }
 
 function clearFilters() {
-  if (window.location.pathname.toLowerCase().endsWith("collectionreport.html")) {
-    const today = new Date();
-    const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    if (document.getElementById("startDate")) document.getElementById("startDate").value = todayValue;
-    if (document.getElementById("endDate")) document.getElementById("endDate").value = todayValue;
-  } else {
-    if(document.getElementById("startDate")) document.getElementById("startDate").value = "";
-    if(document.getElementById("endDate")) document.getElementById("endDate").value = "";
-  }
+  if (document.getElementById("startDate")) document.getElementById("startDate").value = "";
+  if (document.getElementById("endDate")) document.getElementById("endDate").value = "";
   if(document.getElementById("reportSearchInput")) document.getElementById("reportSearchInput").value = "";
   if(document.getElementById("reportYearFilter")) document.getElementById("reportYearFilter").value = "All";
   currentReportPage = 1;
