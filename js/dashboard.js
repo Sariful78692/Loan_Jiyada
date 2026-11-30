@@ -48,6 +48,8 @@ async function loadDashboardData() {
       });
       const count = document.getElementById("count-personal-loan");
       if (count) count.textContent = activePersonalLoans.length;
+      const totalActiveCount = document.getElementById("count-total");
+      if (totalActiveCount) totalActiveCount.textContent = activeCustomers.length + activeGoldLoans.length + activePersonalLoans.length;
     }).catch(error => {
       const count = document.getElementById("count-personal-loan");
       if (count) count.textContent = "—";
