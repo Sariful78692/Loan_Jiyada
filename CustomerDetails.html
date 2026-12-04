@@ -50,6 +50,12 @@
     .rd-payment-info dt { margin-bottom: 5px; color: #4f46e5; font-size: 9px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
     .rd-payment-info dd { margin: 0; overflow-wrap: anywhere; color: #1d4ed8; font-size: 13px; font-weight: 800; }
     .rd-payment-totals { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+    .rd-payment-day-counts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 8px; }
+    .rd-payment-day-count { padding:9px 12px; border:1px solid #bfdbfe; border-radius:9px; background:#eff6ff; }
+    .rd-payment-day-count.due { border-color:#fdba74; background:#fff7ed; }
+    .rd-payment-day-count dt { margin-bottom:3px; color:#475569; font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
+    .rd-payment-day-count dd { margin:0; color:#1d4ed8; font-size:14px; font-weight:900; }
+    .rd-payment-day-count.due dd { color:#c2410c; }
     .rd-payment-total { padding:11px 12px; border:1px solid #86efac; border-radius:10px; background:linear-gradient(135deg,#f0fdf4,#dcfce7); }
     .rd-payment-total.due { border-color:#fdba74; background:linear-gradient(135deg,#fff7ed,#ffedd5); }
     .rd-payment-total dt { margin-bottom:5px; color:#15803d; font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
@@ -69,6 +75,11 @@
     .rd-payment-summary #collect-amount { margin-top: 4px; color: #047857; font-size: 20px; font-weight: 900; }
     .rd-payment-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     .rd-payment-actions button { padding: 10px 15px !important; border-radius: 9px !important; font-weight: 800; }
+    #collection-modal button { transition: transform .16s ease, box-shadow .16s ease, filter .16s ease; }
+    #collection-modal button:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.05); box-shadow:0 5px 12px rgba(15,23,42,.16); }
+    #collection-modal button:active:not(:disabled) { transform:translateY(0) scale(.97); box-shadow:0 2px 5px rgba(15,23,42,.12); }
+    #collection-modal button:focus-visible { outline:3px solid rgba(59,130,246,.35); outline-offset:2px; }
+    @media (prefers-reduced-motion: reduce) { #collection-modal button { transition:none; } }
     body.rd-collect-page { background:#f3f7fc; }
     body.rd-collect-page .main-content { background:linear-gradient(145deg,#f4f8ff 0%,#f5fbfa 55%,#fffaf2 100%); }
     body.rd-collect-page .content-section > div:first-of-type { padding:20px; border:1px solid #dbeafe; border-radius:15px; background:linear-gradient(120deg,#fff 0%,#f0f7ff 60%,#effcf8 100%); box-shadow:0 8px 24px rgba(30,64,175,.07); }
@@ -79,6 +90,9 @@
     body.rd-collect-page .customer-pagination { border-color:#d7e5f2!important; background:linear-gradient(100deg,#fff,#f1f8ff)!important; box-shadow:0 4px 12px rgba(15,61,104,.05); }
     body.rd-collect-page .customer-pagination select { border-color:#bcd2e8!important; color:#164e73; }
     body.rd-collect-page .table-container { border:1px solid #dce8f2; box-shadow:0 10px 28px rgba(15,61,104,.08)!important; }
+    body.rd-collect-page .data-table { width:max-content!important; min-width:100%; table-layout:auto; }
+    body.rd-collect-page #customer-table-body > tr:first-child th { padding-left:5px!important; padding-right:5px!important; }
+    body.rd-collect-page #customer-table-body > tr:not(:first-child) td { padding-left:5px!important; padding-right:5px!important; }
     body.rd-collect-page #customer-table-body > tr:first-child { background:linear-gradient(100deg,#124a72,#167d85)!important; color:#fff!important; }
     body.rd-collect-page #customer-table-body > tr:first-child th { padding-top:12px!important; padding-bottom:12px!important; color:#fff!important; border-bottom:0!important; }
     body.rd-collect-page #customer-table-body > tr:not(:first-child):nth-child(even) { background:#f2f8fc; }
@@ -195,6 +209,10 @@
         <div class="rd-payment-info"><dt>Customer name</dt><dd id="collect-cust-name"></dd></div>
         <div class="rd-payment-info"><dt>Customer ID</dt><dd id="collect-cust-id"></dd></div>
       </dl>
+      <dl class="rd-payment-day-counts">
+        <div class="rd-payment-day-count"><dt>Paid days</dt><dd id="collection-paid-days">0</dd></div>
+        <div class="rd-payment-day-count due"><dt>Due days</dt><dd id="collection-due-days">0</dd></div>
+      </dl>
       <dl class="rd-payment-totals">
         <div class="rd-payment-total"><dt>Total paid amount</dt><dd id="collection-total-paid">₹0.00</dd></div>
         <div class="rd-payment-total due"><dt>Due amount</dt><dd id="collection-due-amount">₹0.00</dd></div>
@@ -216,6 +234,7 @@
       </div>
       
       <div class="rd-payment-actions">
+        <button type="button" onclick="printCollectionDetails()" style="background:#2563eb;color:white;border:1px solid #1d4ed8;cursor:pointer"><i class="fa-solid fa-print"></i> Print</button>
         <button onclick="submitCollection()" id="confirm-pay-btn" style="background:#16a34a;color:white;border:1px solid #15803d;cursor:pointer"><i class="fa-solid fa-check"></i> Collect Installment</button>
         <button onclick="printCollectionReceipt()" id="print-receipt-btn" class="hidden" style="background:#2563eb;color:white;border:1px solid #1d4ed8;cursor:pointer"><i class="fa-solid fa-print"></i> Print Receipt</button>
         <button onclick="closeCollectionModal()" id="close-collection-btn" style="background:#fff7f7;color:#b91c1c;border:1px solid #fca5a5;cursor:pointer">Cancel</button>
@@ -226,7 +245,7 @@
   </div>
 
   <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
-  <script src="js/customer_details.js?v=20261127-closed-loan-reopen-action-1"></script>
+  <script src="js/customer_details.js?v=20261204-manual-close-loan-10"></script>
   <script src="js/customer_name_sort.js?v=20261009-1"></script>
 </body>
 </html>

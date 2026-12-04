@@ -9,7 +9,6 @@ let selectedCustomerName = null;
 let selectedLoanType = null;
 let selectedAmount = null;
 let lastCollectionReceipt = null;
-let selectedCustomerDuration = 0;
 let lastPaymentRecordId = "";
 const closingCustomerIds = new Set();
 const isGroupDetailsPage = window.location.pathname.toLowerCase().endsWith("groupdetails.html");
@@ -56,7 +55,7 @@ async function fetchCustomers() {
   const isRdLoanPage = String(currentLoanFilter || "").trim().toLowerCase() === "rd loan";
   const showRdPaymentSummaryColumns = isRdLoanPage && isRdCollectPage;
   if(tbody) {
-    const columns = isRdLoanPage ? (showRdPaymentSummaryColumns ? 14 : 9) : 8;
+    const columns = isRdLoanPage ? (showRdPaymentSummaryColumns ? 12 : 9) : 8;
     const skeletonRow = `<tr class="customer-loading-row">${Array.from({ length: columns }, (_, index) => `<td><span class="customer-skeleton ${index === 2 ? "customer-skeleton-name" : ""}"></span></td>`).join("")}</tr>`;
     tbody.innerHTML = `<tr><td colspan="${columns}" class="customer-loading-cell"><div class="customer-loading-card" role="status" aria-live="polite"><div class="customer-loading-heading"><span class="customer-loading-icon"><i class="fa-solid fa-users"></i></span><div><strong>Getting your customers ready</strong><span>Fetching the latest customer and loan details…</span></div><i class="fa-solid fa-circle-notch fa-spin customer-loading-spinner" aria-hidden="true"></i></div><div class="customer-skeleton-table" aria-hidden="true"><div class="customer-skeleton-header">${Array.from({ length: columns }, () => '<span class="customer-skeleton customer-skeleton-heading"></span>').join("")}</div>${skeletonRow}${skeletonRow}${skeletonRow}</div></div><span class="sr-only">Loading customer details</span></td></tr>`;
   }
@@ -69,7 +68,7 @@ async function fetchCustomers() {
   } catch (err) {
     console.error("Failed to fetch", err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="${isRdLoanPage ? (isRdCollectPage ? 14 : 9) : 8}" style="text-align:center;padding:32px;color:#c43b2d">Could not load customer data. Please refresh and try again.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${isRdLoanPage ? (isRdCollectPage ? 12 : 9) : 8}" style="text-align:center;padding:32px;color:#c43b2d">Could not load customer data. Please refresh and try again.</td></tr>`;
     }
     const pageInfo = document.getElementById("customerPageInfo");
     if (pageInfo) pageInfo.textContent = "Customer data unavailable";
@@ -119,7 +118,7 @@ function renderTable(data) {
   const showRdPaymentSummaryColumns = isRdLoanPage && isRdCollectPage;
   const dateColumns = isRdLoanPage ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Start Date</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">End Date</th>${showRdPaymentSummaryColumns ? '<th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Due Days</th>' : ""}` : "";
+      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">End Date</th>` : "";
   
   tbody.innerHTML = `
     <tr style="background-color: #f8fafc; text-align: left; color: #0284c7; font-size: 13px; text-transform: uppercase; border-bottom: 2px solid #e2e8f0;">
@@ -136,8 +135,7 @@ function renderTable(data) {
       ${showRdPaymentSummaryColumns ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Total Amount</th>
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap; color:#059669;">Received Amount</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap; color:#7c3aed;">Maturity Amount</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Pay Days</th>` : ""}` : ""}
+      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap; color:#7c3aed;">Maturity Amount</th>` : ""}` : ""}
       <th style="padding: 8px 7px; font-weight: bold; text-align: center;">Actions</th>
     </tr>
   `;
@@ -145,7 +143,7 @@ function renderTable(data) {
   if (data.length === 0) {
     tbody.innerHTML += `
       <tr>
-        <td colspan="${isRdLoanPage ? (showRdPaymentSummaryColumns ? 15 : 10) : 8}" style="text-align: center; padding: 40px; color: #ef4444; font-size: 18px; font-weight: bold; background: #fef2f2;">
+        <td colspan="${isRdLoanPage ? (showRdPaymentSummaryColumns ? 13 : 10) : 8}" style="text-align: center; padding: 40px; color: #ef4444; font-size: 18px; font-weight: bold; background: #fef2f2;">
           <i class="fa-solid fa-folder-open" style="font-size: 40px; margin-bottom: 15px; display: block; color: #f87171;"></i>
           No Data Available Here
         </td>
@@ -174,7 +172,6 @@ function renderTable(data) {
     }
 
     const customerCollections = collectionsByCustomerId.get(custId) || [];
-    const collectionCount = customerCollections.length;
     // RD collections are one installment per calendar day. Keep the displayed
     // received total consistent with Pay Days if duplicate rows exist for a day.
     const receivedRdAmount = sumUniqueDailyCollections(customerCollections);
@@ -216,22 +213,19 @@ function renderTable(data) {
       let collectBtn = "";
       if (!isRdCollectPage) {
         collectBtn = "";
-      } else if (dates.dueDay === 0 || (durationDays > 0 && payDays >= durationDays)) {
+      } else if (totalRdAmount > 0 && receivedRdAmount >= totalRdAmount - 0.005) {
         collectBtn = `
           <button onclick="closeCustomerLoan('${custId}')" style="background: #dc2626; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Close RD">
             <i class="fa-solid fa-lock"></i> RD Close
           </button>
         `;
-      } else if (durationDays > 0 && collectionCount >= durationDays) {
-        collectBtn = `
-          <span style="color: #10b981; font-weight: bold; font-size: 13px; background: #d1fae5; padding: 5px 10px; border-radius: 4px; margin-right: 5px; display: inline-block;">
-            <i class="fa-solid fa-circle-check"></i> Completed
-          </span>
-        `;
       } else {
         collectBtn = `
           <button onclick="openCollectionModal('${custId}')" style="background: #10b981; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Collect Payment">
             <i class="fa-solid fa-indian-rupee-sign"></i> Collect
+          </button>
+          <button onclick="closeCustomerLoan('${custId}', true)" style="background:#dc2626;color:white;padding:6px 10px;border:0;border-radius:4px;cursor:pointer" title="Manually close this loan before full payment">
+            <i class="fa-solid fa-lock"></i> Manual Close
           </button>
         `;
       }
@@ -267,12 +261,10 @@ function renderTable(data) {
       <td style="padding: 7px; white-space: nowrap;">${dates.startDate}</td>
       <td style="padding: 7px; white-space: nowrap;">${dates.endDate}</td>
       ${showRdPaymentSummaryColumns ? `
-      <td style="padding: 7px; white-space: nowrap;">${dates.dueDate}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(dailyAmount)}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(totalRdAmount)}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600; color:#059669;">${formatMoney(receivedRdAmount)}</td>
-      <td style="padding: 7px; white-space: nowrap; font-weight:700; color:#7c3aed;">${formatMoney(maturityAmount)}</td>
-      <td style="padding: 7px; white-space: nowrap;">${payDays}</td>` : `<td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(dailyAmount)}</td>`}` : ""}
+      <td style="padding: 7px; white-space: nowrap; font-weight:700; color:#7c3aed;">${formatMoney(maturityAmount)}</td>` : `<td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(dailyAmount)}</td>`}` : ""}
       <td style="padding: 7px; text-align: center; white-space: nowrap;">
         ${actionButtonsHtml}
       </td>
@@ -430,10 +422,24 @@ function editCustomer(id, sheetName = "") {
   }
 }
 
-async function closeCustomerLoan(customerId) {
+async function closeCustomerLoan(customerId, manualClose = false) {
   const customerKey = String(customerId || "").trim();
   if (!customerKey || closingCustomerIds.has(customerKey)) return;
-  if (!confirm("Are you sure you want to CLOSE this loan? \n\nThis will mark the customer as 'Closed' and move all their collections to the Archive sheet.")) {
+  let confirmationMessage = "Are you sure you want to CLOSE this loan? \n\nThis will mark the customer as 'Closed' and move all their collections to the Archive sheet.";
+  if (manualClose) {
+    const customer = customersData.find(item => String(item["ID"] || "").trim() === customerKey);
+    const collections = collectionsByCustomerId.get(customerKey) || [];
+    const paidDays = new Set(collections.map(item => normalizeCollectionDate(item["Collection Date"])).filter(Boolean)).size;
+    const paidAmount = sumUniqueDailyCollections(collections);
+    const installmentAmount = getCustomerInstallmentAmount(customer || {}, paidAmount, paidDays);
+    let durationDays = getCustomerDurationDays(customer || {}, installmentAmount);
+    if (!durationDays && paidDays > 0) durationDays = 365;
+    const storedTotal = Number(String(customer?.["Total Amount"] || customer?.["Total Loan Amount"] || customer?.["Total RD Amount"] || customer?.["Total Amount (RD)"] || "").replace(/[^0-9.-]/g, "")) || 0;
+    const totalAmount = storedTotal || installmentAmount * durationDays;
+    const unpaidAmount = Math.max(0, totalAmount - paidAmount);
+    confirmationMessage = `Manually close this RD loan with ${formatMoney(unpaidAmount)} still unpaid?\n\nThe customer will be marked Closed and existing collections will be moved to the Archive sheet. Reopening the loan will be required to collect more payments.`;
+  }
+  if (!confirm(confirmationMessage)) {
     return;
   }
 
@@ -521,11 +527,18 @@ function getCustomerDates(customer, durationDays, collections = []) {
     ? formatDisplayDate(storedEnd)
     : (start && durationDays > 0 ? formatDisplayDate(addDays(start, durationDays - 1)) : "—");
   const dueDay = start && durationDays > 0 ? getRemainingDays(start, durationDays) : null;
-  const dueDate = dueDay !== null
-    ? `${dueDay} Days`
-    : "—";
+  const dueDays = getCustomerDueDays(durationDays, collections);
+  const dueDate = dueDays !== null ? `${dueDays} Days` : "—";
 
   return { startDate, endDate, dueDate, dueDay };
+}
+
+function getCustomerDueDays(durationDays, collections = []) {
+  if (!durationDays) return null;
+  const paidDays = new Set(collections
+    .map(item => normalizeCollectionDate(item["Collection Date"]))
+    .filter(Boolean)).size;
+  return Math.max(0, durationDays - Math.min(durationDays, paidDays));
 }
 
 function getCustomerStartDate(customer, collections = []) {
@@ -679,6 +692,8 @@ function updateCollectionPaidDue(cust) {
   if (!durationDays && paidDays > 0) durationDays = 365;
   const storedTotal = Number(String(cust["Total Amount"] || cust["Total Loan Amount"] || cust["Total RD Amount"] || cust["Total Amount (RD)"] || "").replace(/[^0-9.-]/g, "")) || 0;
   const totalAmount = storedTotal || installmentAmount * durationDays;
+  document.getElementById("collection-paid-days").textContent = String(paidDays);
+  document.getElementById("collection-due-days").textContent = String(getCustomerDueDays(durationDays, customerCollections) ?? 0);
   document.getElementById("collection-total-paid").textContent = formatMoney(paidAmount);
   document.getElementById("collection-due-amount").textContent = formatMoney(Math.max(0, totalAmount - paidAmount));
 }
@@ -691,7 +706,6 @@ function openCollectionModal(id) {
   selectedCustomerName = cust["Customer Name"];
   selectedLoanType = cust["Loan Type"];
   selectedAmount = cust["Loan Amount"] || "0.00";
-  selectedCustomerDuration = parseInt(cust["Duration (Days)"], 10) || 0;
 
   const today = getIndiaTodayDateInput();
   document.getElementById("collection-start-date").value = today;
@@ -811,10 +825,33 @@ async function submitCollection() {
     alert("All selected dates have already been collected.");
     return;
   }
-  const totalPayDays = new Set([...existingDates, ...datesToCollect]).size;
-  if (selectedCustomerDuration && totalPayDays > selectedCustomerDuration) {
-    alert("Selected dates exceed this customer's loan duration.");
+  const customer = customersData.find(item => String(item["ID"] || "").trim() === String(selectedCustomerId).trim());
+  const paidDays = new Set(customerEntries.map(item => normalizeCollectionDate(item["Collection Date"])).filter(Boolean)).size;
+  const paidAmount = sumUniqueDailyCollections(customerEntries);
+  const installmentAmount = getCustomerInstallmentAmount(customer || {}, paidAmount, paidDays);
+  let durationDays = getCustomerDurationDays(customer || {}, installmentAmount);
+  if (!durationDays && paidDays > 0) durationDays = 365;
+  const storedTotal = Number(String(customer?.["Total Amount"] || customer?.["Total Loan Amount"] || customer?.["Total RD Amount"] || customer?.["Total Amount (RD)"] || "").replace(/[^0-9.-]/g, "")) || 0;
+  const totalAmount = storedTotal || installmentAmount * durationDays;
+  const remainingAmount = Math.max(0, totalAmount - paidAmount);
+  if (totalAmount > 0 && remainingAmount <= 0.005) {
+    alert("This customer's total amount has already been paid.");
     return;
+  }
+  const dailyPaymentAmount = Number(String(selectedAmount).replace(/[^0-9.-]/g, "")) || 0;
+  if (!dailyPaymentAmount) {
+    alert("This customer's installment amount is unavailable.");
+    return;
+  }
+  let collectionAmount = dailyPaymentAmount;
+  const requestedAmount = dailyPaymentAmount * datesToCollect.length;
+  if (totalAmount > 0 && requestedAmount > remainingAmount + 0.005) {
+    if (datesToCollect.length === 1 && remainingAmount > 0) {
+      collectionAmount = remainingAmount;
+    } else {
+      alert(`Selected payments exceed the remaining amount of ${formatMoney(remainingAmount)}. Choose fewer days.`);
+      return;
+    }
   }
 
   const payBtn = document.getElementById("confirm-pay-btn");
@@ -826,7 +863,7 @@ async function submitCollection() {
         customerId: selectedCustomerId,
         customerName: selectedCustomerName,
         loanType: selectedLoanType,
-        amount: selectedAmount,
+        amount: collectionAmount,
         dates: datesToCollect
       });
     const result = await res.json();
@@ -843,14 +880,17 @@ async function submitCollection() {
         "Customer Name": selectedCustomerName,
         "Loan Type": selectedLoanType,
         "Collection Date": collectionDate,
-        "Amount": selectedAmount
+        "Amount": collectionAmount
       });
     });
+    const refreshedCustomerId = String(selectedCustomerId).trim();
+    collectionsByCustomerId.set(refreshedCustomerId, allCollectionsData.filter(item => String(item["Customer ID"] || "").trim() === refreshedCustomerId));
     const selectedCustomer = customersData.find(customer => String(customer["ID"]).trim() === String(selectedCustomerId).trim());
     if (selectedCustomer) updateCollectionPaidDue(selectedCustomer);
     if (!collectedDates.length) throw new Error("The selected payments were already collected.");
+    renderTable(currentFilteredCustomerData);
 
-    lastCollectionReceipt = { customerId: selectedCustomerId, customerName: selectedCustomerName, loanType: selectedLoanType, dates: collectedDates, dailyAmount: Number(selectedAmount), totalAmount: Number(selectedAmount) * collectedDates.length, paidAt: new Date() };
+    lastCollectionReceipt = { customerId: selectedCustomerId, customerName: selectedCustomerName, loanType: selectedLoanType, dates: collectedDates, dailyAmount: collectionAmount, totalAmount: collectionAmount * collectedDates.length, paidAt: new Date() };
     document.getElementById("print-receipt-btn").classList.remove("hidden");
     payBtn.classList.add("hidden");
     document.getElementById("close-collection-btn").innerText = "Close";
@@ -863,6 +903,45 @@ async function submitCollection() {
     payBtn.disabled = false;
     payBtn.innerText = "Confirm Payment";
   }
+}
+
+function printCollectionDetails() {
+  const printWindow = window.open("", "_blank", "width=800,height=700");
+  if (!printWindow) {
+    alert("Please allow pop-ups to print payment details.");
+    return;
+  }
+  const printDate = value => {
+    const parts = String(value || "").split("-");
+    return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : value || "—";
+  };
+  const customer = customersData.find(item => String(item["ID"] || "").trim() === String(selectedCustomerId).trim()) || {};
+  const customerCollections = allCollectionsData.filter(item => String(item["Customer ID"] || "").trim() === String(selectedCustomerId).trim());
+  const paidDays = new Set(customerCollections.map(item => normalizeCollectionDate(item["Collection Date"])).filter(Boolean)).size;
+  const receivedAmount = sumUniqueDailyCollections(customerCollections);
+  const installmentAmount = getCustomerInstallmentAmount(customer, receivedAmount, paidDays);
+  let durationDays = getCustomerDurationDays(customer, installmentAmount);
+  if (!durationDays && paidDays > 0) durationDays = 365;
+  const storedTotal = Number(String(customer["Total Amount"] || customer["Total Loan Amount"] || customer["Total RD Amount"] || customer["Total Amount (RD)"] || "").replace(/[^0-9.-]/g, "")) || 0;
+  const totalAmount = storedTotal || installmentAmount * durationDays;
+  const interestPercent = Number(String(customer["Interest %"] || customer["Interest Rate (%)"] || customer["Interest Rate"] || 0).replace(/[^0-9.-]/g, "")) || 0;
+  const maturityAmount = receivedAmount + receivedAmount * interestPercent / 100;
+  const rows = [
+    ["Customer Name", document.getElementById("collect-cust-name").textContent],
+    ["Customer ID", document.getElementById("collect-cust-id").textContent],
+    ["Paid Days", document.getElementById("collection-paid-days").textContent],
+    ["Due Days", document.getElementById("collection-due-days").textContent],
+    ["Total Amount", formatMoney(totalAmount)],
+    ["Total Paid Amount", document.getElementById("collection-total-paid").textContent],
+    ["Due Amount", document.getElementById("collection-due-amount").textContent],
+    ["Maturity Amount", formatMoney(maturityAmount)],
+    ["Start Date", printDate(document.getElementById("collection-start-date").value)],
+    ["End Date", printDate(document.getElementById("collection-end-date").value)],
+    ["Last Payment Date", document.getElementById("last-payment-date").textContent]
+  ];
+  const detailRows = rows.map(([label, value]) => `<tr><th>${escapeReceiptHtml(label)}</th><td>${escapeReceiptHtml(value)}</td></tr>`).join("");
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Payment Details</title><style>body{font-family:Arial,sans-serif;color:#172033;padding:32px;max-width:700px;margin:auto}h1{color:#124a72;font-size:24px;margin:0 0 6px}.sub{color:#64748b;margin:0 0 22px}table{width:100%;border-collapse:collapse}th,td{padding:11px 12px;border:1px solid #dbe3ed;text-align:left}th{width:38%;background:#f1f6fa;color:#334155}td{font-weight:600}@media print{body{padding:0}}</style></head><body><h1>RD Payment Details</h1><p class="sub">Loan Management</p><table>${detailRows}</table><script>window.onload=()=>window.print();</script></body></html>`);
+  printWindow.document.close();
 }
 
 function escapeReceiptHtml(value) {
