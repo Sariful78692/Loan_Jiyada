@@ -54,8 +54,9 @@ document.addEventListener("DOMContentLoaded", async function () {
 async function fetchCustomers() {
   const tbody = document.getElementById("customer-table-body");
   const isRdLoanPage = String(currentLoanFilter || "").trim().toLowerCase() === "rd loan";
+  const showRdPaymentSummaryColumns = isRdLoanPage && isRdCollectPage;
   if(tbody) {
-    const columns = isRdLoanPage ? 14 : 8;
+    const columns = isRdLoanPage ? (showRdPaymentSummaryColumns ? 14 : 9) : 8;
     const skeletonRow = `<tr class="customer-loading-row">${Array.from({ length: columns }, (_, index) => `<td><span class="customer-skeleton ${index === 2 ? "customer-skeleton-name" : ""}"></span></td>`).join("")}</tr>`;
     tbody.innerHTML = `<tr><td colspan="${columns}" class="customer-loading-cell"><div class="customer-loading-card" role="status" aria-live="polite"><div class="customer-loading-heading"><span class="customer-loading-icon"><i class="fa-solid fa-users"></i></span><div><strong>Getting your customers ready</strong><span>Fetching the latest customer and loan details…</span></div><i class="fa-solid fa-circle-notch fa-spin customer-loading-spinner" aria-hidden="true"></i></div><div class="customer-skeleton-table" aria-hidden="true"><div class="customer-skeleton-header">${Array.from({ length: columns }, () => '<span class="customer-skeleton customer-skeleton-heading"></span>').join("")}</div>${skeletonRow}${skeletonRow}${skeletonRow}</div></div><span class="sr-only">Loading customer details</span></td></tr>`;
   }
@@ -68,7 +69,7 @@ async function fetchCustomers() {
   } catch (err) {
     console.error("Failed to fetch", err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="${isRdLoanPage ? 14 : 8}" style="text-align:center;padding:32px;color:#c43b2d">Could not load customer data. Please refresh and try again.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${isRdLoanPage ? (isRdCollectPage ? 14 : 9) : 8}" style="text-align:center;padding:32px;color:#c43b2d">Could not load customer data. Please refresh and try again.</td></tr>`;
     }
     const pageInfo = document.getElementById("customerPageInfo");
     if (pageInfo) pageInfo.textContent = "Customer data unavailable";
@@ -115,10 +116,10 @@ function renderTable(data) {
   const firstIndex = (currentCustomerPage - 1) * pageSize;
   const pageData = data.slice(firstIndex, firstIndex + pageSize);
   const isRdLoanPage = String(currentLoanFilter || "").trim().toLowerCase() === "rd loan";
+  const showRdPaymentSummaryColumns = isRdLoanPage && isRdCollectPage;
   const dateColumns = isRdLoanPage ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Start Date</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">End Date</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Due Days</th>` : "";
+      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">End Date</th>${showRdPaymentSummaryColumns ? '<th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Due Days</th>' : ""}` : "";
   
   tbody.innerHTML = `
     <tr style="background-color: #f8fafc; text-align: left; color: #0284c7; font-size: 13px; text-transform: uppercase; border-bottom: 2px solid #e2e8f0;">
@@ -132,10 +133,11 @@ function renderTable(data) {
       ${dateColumns}
       ${isRdLoanPage ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">RD Amount</th>
+      ${showRdPaymentSummaryColumns ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Total Amount</th>
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap; color:#059669;">Received Amount</th>
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap; color:#7c3aed;">Maturity Amount</th>
-      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Pay Days</th>` : ""}
+      <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Pay Days</th>` : ""}` : ""}
       <th style="padding: 8px 7px; font-weight: bold; text-align: center;">Actions</th>
     </tr>
   `;
@@ -143,7 +145,7 @@ function renderTable(data) {
   if (data.length === 0) {
     tbody.innerHTML += `
       <tr>
-        <td colspan="${isRdLoanPage ? 15 : 8}" style="text-align: center; padding: 40px; color: #ef4444; font-size: 18px; font-weight: bold; background: #fef2f2;">
+        <td colspan="${isRdLoanPage ? (showRdPaymentSummaryColumns ? 15 : 10) : 8}" style="text-align: center; padding: 40px; color: #ef4444; font-size: 18px; font-weight: bold; background: #fef2f2;">
           <i class="fa-solid fa-folder-open" style="font-size: 40px; margin-bottom: 15px; display: block; color: #f87171;"></i>
           No Data Available Here
         </td>
@@ -264,12 +266,13 @@ function renderTable(data) {
       ${isRdLoanPage ? `
       <td style="padding: 7px; white-space: nowrap;">${dates.startDate}</td>
       <td style="padding: 7px; white-space: nowrap;">${dates.endDate}</td>
+      ${showRdPaymentSummaryColumns ? `
       <td style="padding: 7px; white-space: nowrap;">${dates.dueDate}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(dailyAmount)}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(totalRdAmount)}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:600; color:#059669;">${formatMoney(receivedRdAmount)}</td>
       <td style="padding: 7px; white-space: nowrap; font-weight:700; color:#7c3aed;">${formatMoney(maturityAmount)}</td>
-      <td style="padding: 7px; white-space: nowrap;">${payDays}</td>` : ""}
+      <td style="padding: 7px; white-space: nowrap;">${payDays}</td>` : `<td style="padding: 7px; white-space: nowrap; font-weight:600;">${formatMoney(dailyAmount)}</td>`}` : ""}
       <td style="padding: 7px; text-align: center; white-space: nowrap;">
         ${actionButtonsHtml}
       </td>
