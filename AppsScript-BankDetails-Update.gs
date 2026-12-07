@@ -586,6 +586,13 @@ function doPost(e) {
       return jsonResponse(handleAuthAction(data, ss));
     }
 
+    if (data.action === "sync_offline_operation") {
+      if (!isValidAppSessionToken_(data.authToken)) {
+        return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Your session expired. Sign in again before syncing." });
+      }
+      return jsonResponse(processOfflineOperation_(ss, data));
+    }
+
     var custSheet = ss.getSheets()[0];
     var goldSheet = getOrCreateGoldSheet(ss);
     var folderId = "1tYYWYu7dyg4NCVD_mePsmvyX0fOdYDKa";
@@ -1969,7 +1976,7 @@ function handleAuthAction(data, ss) {
   if (action === "login") {
     var user = findUser(sheet, username);
     if (!passwordIsValid(user, data.password)) return { status: "error", message: "Incorrect username or password." };
-    return { status: "success", username: String(user.values[0]), recoveryEmail: String(user.values[3]) };
+    return { status: "success", username: String(user.values[0]), recoveryEmail: String(user.values[3]), authToken: issueAppSessionToken_(String(user.values[0])) };
   }
   if (action === "forgot_username") {
     var emailUser = findUserByEmail(sheet, email);
@@ -2006,4 +2013,115 @@ function handleAuthAction(data, ss) {
     return { status: "success" };
   }
   return { status: "error", message: "Unsupported authentication action." };
+}
+
+function issueAppSessionToken_(username) {
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put("loan_app_session_" + token, String(username || ""), 21600);
+  return token;
+}
+
+function isValidAppSessionToken_(token) {
+  return Boolean(getAppSessionUsername_(token));
+}
+
+function getAppSessionUsername_(token) {
+  var value = String(token || "").trim();
+  if (!/^[0-9a-f-]{72}$/i.test(value)) return "";
+  try { return String(CacheService.getScriptCache().get("loan_app_session_" + value) || ""); }
+  catch (error) { return ""; }
+}
+
+function isAllowedOfflineCreate_(payload) {
+  if (!payload || typeof payload !== "object") return false;
+  var action = String(payload.action || "");
+  if (["create", "create_group", "create_gold_loan", "create_indusind_account"].indexOf(action) !== -1) {
+    return !String(payload.id || "").trim();
+  }
+  return action === "save_personal_loan" && !String(payload.id || "").trim();
+}
+
+function getOfflineSyncLedger_(ss) {
+  var sheet = ss.getSheetByName("Offline_Sync_Operations");
+  if (!sheet) {
+    sheet = ss.insertSheet("Offline_Sync_Operations");
+    sheet.appendRow(["Operation ID", "State", "Action", "Username", "Created At", "Result JSON"]);
+    sheet.getRange(1, 1, 1, 6).setFontWeight("bold");
+    try { sheet.hideSheet(); } catch (error) {}
+  }
+  return sheet;
+}
+
+function findOfflineSyncOperationRow_(sheet, operationId) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  var match = sheet.getRange(2, 1, lastRow - 1, 1).createTextFinder(operationId).matchEntireCell(true).findNext();
+  return match ? match.getRow() : 0;
+}
+
+function processOfflineOperation_(ss, request) {
+  var operationId = String(request.operationId || "").trim();
+  var sessionUsername = getAppSessionUsername_(request.authToken);
+  var queuedUsername = String(request.username || "").trim();
+  var payload = request.payload;
+  if (!sessionUsername || !queuedUsername || sessionUsername.toLowerCase() !== queuedUsername.toLowerCase()) {
+    return { status: "error", code: "AUTH_REQUIRED", message: "Sign in to the same account that created this offline record." };
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(operationId) || !isAllowedOfflineCreate_(payload)) {
+    return { status: "error", code: "INVALID_OFFLINE_OPERATION", message: "This offline operation is not allowed." };
+  }
+
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); }
+  catch (lockError) { return { status: "error", code: "SYNC_BUSY", message: "Sync is busy. Try again shortly." }; }
+
+  var sheet;
+  var operationRow;
+  try {
+    sheet = getOfflineSyncLedger_(ss);
+    operationRow = findOfflineSyncOperationRow_(sheet, operationId);
+    if (operationRow) {
+      var existing = sheet.getRange(operationRow, 2, 1, 5).getValues()[0];
+      var state = String(existing[0] || "");
+      var existingUsername = String(existing[2] || "");
+      var savedResult = String(existing[4] || "");
+      if (existingUsername.toLowerCase() !== sessionUsername.toLowerCase()) {
+        return { status: "error", code: "OPERATION_OWNER_MISMATCH", message: "This operation ID belongs to a different account." };
+      }
+      if (savedResult && state !== "processing") {
+        try { return JSON.parse(savedResult); }
+        catch (parseError) { return { status: "error", code: "SYNC_RESULT_INVALID", message: "The saved sync result needs review." }; }
+      }
+      return { status: "error", code: "SYNC_UNCERTAIN", message: "This operation is already being processed and needs review before it can be retried." };
+    }
+    operationRow = sheet.getLastRow() + 1;
+    sheet.getRange(operationRow, 1, 1, 6).setValues([[operationId, "processing", String(payload.action), sessionUsername, new Date(), ""]]);
+  } finally {
+    lock.releaseLock();
+  }
+
+  var result;
+  try {
+    payload.authToken = request.authToken;
+    var output = doPost({ postData: { contents: JSON.stringify(payload) } });
+    result = JSON.parse(output.getContent());
+  } catch (operationError) {
+    // Leave the ledger row as processing: retrying an operation with an unknown outcome could duplicate a write.
+    return { status: "error", code: "SYNC_UNCERTAIN", message: "The server could not confirm this operation. Do not submit it again until it is reviewed." };
+  }
+
+  lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); }
+  catch (completionLockError) {
+    return { status: "error", code: "SYNC_UNCERTAIN", message: "The write was sent, but its sync result could not be recorded. The operation needs review." };
+  }
+  try {
+    var currentRow = findOfflineSyncOperationRow_(sheet, operationId) || operationRow;
+    var state = result && result.status === "success" ? "completed" : "failed";
+    sheet.getRange(currentRow, 2).setValue(state);
+    sheet.getRange(currentRow, 6).setValue(JSON.stringify(result || { status: "error", message: "Empty server response." }));
+  } finally {
+    lock.releaseLock();
+  }
+  return result || { status: "error", code: "SYNC_RESULT_EMPTY", message: "The server returned no sync result." };
 }

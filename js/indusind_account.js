@@ -153,6 +153,15 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const result = await response.json();
       if (!response.ok || result.status !== "success") throw new Error(result.message || "Could not save this account.");
+      if (result.queued) {
+        form.reset();
+        accountIdInput.value = "";
+        photoUrlInput.value = "";
+        printButton.hidden = true;
+        document.querySelector(".indusind-header h1").textContent = "New Account Entry";
+        showToast("Account saved encrypted on this device. It will sync after you reconnect.", "warning");
+        return;
+      }
       accountIdInput.value = result.id || id;
       if (result.photoUrl) photoUrlInput.value = result.photoUrl;
       printButton.hidden = false;

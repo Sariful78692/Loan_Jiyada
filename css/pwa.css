@@ -21,6 +21,7 @@
 #app-pwa-status.is-offline::before { background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
 #app-pwa-bar button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 9px; background: #2563eb; color: #fff; font: 700 12px/1.2 system-ui,sans-serif; cursor: pointer; }
 #app-pwa-bar button[data-pwa-update] { background: #0f766e; }
+#app-pwa-bar button[data-pwa-queue] { background: #475569; }
 #app-pwa-bar button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 #app-offline-notice { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; z-index: 10999; width: max-content; max-width: calc(100vw - 24px); padding: 10px 15px; transform: translateX(-50%); border: 1px solid #fecaca; border-radius: 11px; background: #fff7ed; color: #9a3412; box-shadow: 0 8px 24px #0f172a1c; text-align: center; font: 700 12px/1.45 system-ui,sans-serif; }
 #app-offline-shield { position: fixed; inset: 0; z-index: 10990; display: grid; place-items: center; padding: 24px; background: rgba(248,250,252,.97); color: #0f172a; text-align: center; font: 700 17px/1.5 system-ui,sans-serif; }
@@ -31,10 +32,28 @@
 #app-pwa-ios-help h2 { margin: 0 0 8px; font-size: 20px; }
 #app-pwa-ios-help p { color: #475569; }
 #app-pwa-ios-help button { min-height: 42px; padding: 9px 16px; border: 0; border-radius: 9px; background: #2563eb; color: white; font-weight: 700; }
+#app-pwa-queue-panel { position: fixed; right: 14px; bottom: 76px; z-index: 10701; display: flex; flex-direction: column; width: min(440px, calc(100vw - 28px)); max-height: min(72vh, 620px); padding: 16px; overflow: hidden; border: 1px solid #dbe4ef; border-radius: 16px; background: #fff; color: #0f172a; box-shadow: 0 18px 54px rgba(15,23,42,.24); font: 14px/1.45 system-ui,sans-serif; }
+#app-pwa-queue-panel[hidden] { display: none; }
+.pwa-queue-heading { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+.pwa-queue-heading button { width: 36px; height: 36px; border: 0; border-radius: 9px; background: #f1f5f9; color: #334155; font-size: 22px; }
+.pwa-queue-help,.pwa-queue-empty { margin: 8px 0 12px; color: #64748b; font-size: 12px; }
+.pwa-queue-list { display: grid; gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.pwa-queue-record { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px; border: 1px solid #e2e8f0; border-radius: 11px; background: #f8fafc; }
+.pwa-queue-record > div:first-child { display: grid; gap: 3px; }
+.pwa-queue-record small { color: #64748b; }
+.pwa-queue-state { color: #0369a1; font-size: 11px; font-weight: 800; text-transform: capitalize; }
+.pwa-queue-state.failed,.pwa-queue-state.needs-review { color: #b91c1c; }
+.pwa-queue-error { flex-basis: 100%; margin: 0; color: #9f1239; font-size: 12px; }
+.pwa-queue-record-actions { display: flex; gap: 6px; margin-left: auto; }
+.pwa-queue-record-actions button,.pwa-queue-actions button { min-height: 34px; padding: 7px 11px; border: 0; border-radius: 8px; background: #2563eb; color: white; font: 700 12px system-ui,sans-serif; }
+.pwa-queue-record-actions button.secondary { background: #e2e8f0; color: #334155; }
+.pwa-queue-actions { display: flex; justify-content: flex-end; padding-top: 12px; }
+.pwa-queue-actions button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 480px) {
   #app-pwa-bar { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; justify-content: space-between; max-width: none; }
   #app-pwa-status { padding-left: 4px; }
   #app-pwa-bar button { padding-inline: 10px; }
+  #app-pwa-queue-panel { right: 10px; bottom: 76px; left: 10px; width: auto; max-height: 66vh; }
 }
 @media (prefers-reduced-motion: reduce) { #app-pwa-bar *, #app-pwa-ios-help * { scroll-behavior: auto !important; transition: none !important; } }
 

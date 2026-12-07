@@ -23,6 +23,8 @@ document.getElementById("login-form").addEventListener("submit", async e => {
 
         if (result.status === "success") {
             localStorage.setItem("loanLoggedIn", "true");
+            if (result.authToken) localStorage.setItem("loanSessionToken", result.authToken);
+            else localStorage.removeItem("loanSessionToken");
             
             // Settings এর রিকভারি ডেটা যেন মুছে না যায়, তাই আপডেট করা হচ্ছে
             let currentAuth = JSON.parse(localStorage.getItem("loanAuth")) || {};

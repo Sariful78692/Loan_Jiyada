@@ -11,12 +11,108 @@
   const bar = document.createElement("aside");
   bar.id = "app-pwa-bar";
   bar.setAttribute("aria-label", "App connection and installation controls");
-  bar.innerHTML = '<span id="app-pwa-status" role="status" aria-live="polite"></span><button type="button" data-pwa-install hidden>Install app</button><button type="button" data-pwa-update hidden>Update app</button>';
+  bar.innerHTML = '<span id="app-pwa-status" role="status" aria-live="polite"></span><button type="button" data-pwa-queue hidden>Offline queue</button><button type="button" data-pwa-install hidden>Install app</button><button type="button" data-pwa-update hidden>Update app</button>';
   document.addEventListener("DOMContentLoaded", () => {
     if (!document.getElementById("app-pwa-bar")) document.body.appendChild(bar);
     const installButton = bar.querySelector("[data-pwa-install]");
     const updateButton = bar.querySelector("[data-pwa-update]");
+    const queueButton = bar.querySelector("[data-pwa-queue]");
     const status = bar.querySelector("#app-pwa-status");
+    const offlineEntryPaths = new Set(["/CustomerEntry.html", "/GoldLoanEntry.html", "/PersonalLoanEntry.html", "/IndusindAccountEntry.html"]);
+    const createRoute = offlineEntryPaths.has(window.location.pathname) && !new URLSearchParams(window.location.search).has("id");
+    const canCreateOffline = createRoute && Boolean(localStorage.getItem("loanSessionToken"));
+
+    const queuePanel = document.createElement("section");
+    queuePanel.id = "app-pwa-queue-panel";
+    queuePanel.hidden = true;
+    queuePanel.setAttribute("aria-label", "Offline records awaiting sync");
+    queuePanel.innerHTML = '<div class="pwa-queue-heading"><strong>Offline records</strong><button type="button" data-queue-close aria-label="Close offline queue">&times;</button></div><p class="pwa-queue-help">New records are encrypted on this device and sync after you reconnect. First deploy the Apps Script update and sign in again. Payments, edits, and deletes need internet.</p><div class="pwa-queue-list"></div><div class="pwa-queue-actions"><button type="button" data-queue-sync>Sync now</button></div>';
+    document.body.appendChild(queuePanel);
+
+    async function refreshQueuePanel() {
+      if (typeof window.getOfflineQueueItems !== "function") return;
+      try {
+        const records = await window.getOfflineQueueItems();
+        const count = records.length;
+        queueButton.hidden = count === 0;
+        queueButton.textContent = `Offline queue (${count})`;
+        const list = queuePanel.querySelector(".pwa-queue-list");
+        list.replaceChildren();
+        const syncButton = queuePanel.querySelector("[data-queue-sync]");
+        syncButton.disabled = !navigator.onLine || !count;
+        if (!count) {
+          const empty = document.createElement("p");
+          empty.className = "pwa-queue-empty";
+          empty.textContent = "No records waiting to sync.";
+          list.appendChild(empty);
+        }
+        const labels = {
+          create: "Customer record", create_group: "Group customer", create_gold_loan: "Gold loan record",
+          save_personal_loan: "Personal loan record", create_indusind_account: "Account record"
+        };
+        records.sort((a, b) => a.createdAt - b.createdAt).forEach(record => {
+          const row = document.createElement("article");
+          row.className = "pwa-queue-record";
+          const detail = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = labels[record.action] || "New record";
+          const time = document.createElement("small");
+          time.textContent = new Date(record.createdAt).toLocaleString();
+          const state = document.createElement("span");
+          state.className = `pwa-queue-state ${record.state}`;
+          state.textContent = record.state === "needs-review" ? "Needs review" : record.state;
+          detail.append(title, time, state);
+          row.appendChild(detail);
+          if (record.lastError) {
+            const error = document.createElement("p");
+            error.className = "pwa-queue-error";
+            error.textContent = record.lastError;
+            row.appendChild(error);
+          }
+          const actions = document.createElement("div");
+          actions.className = "pwa-queue-record-actions";
+          if (record.state === "failed") {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.textContent = "Retry";
+            retry.addEventListener("click", async () => {
+              retry.disabled = true;
+              await window.syncOfflineQueue({ retryFailed: true });
+              refreshQueuePanel();
+            });
+            actions.appendChild(retry);
+          }
+          if (record.state !== "processing") {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "secondary";
+            remove.textContent = "Remove";
+            remove.addEventListener("click", async () => {
+              const warning = record.state === "needs-review"
+                ? "The server may already have saved this record. Check the online records before removing it; submitting it again could create a duplicate. Remove the local copy anyway?"
+                : "Remove this encrypted offline record from this device?";
+              if (!window.confirm(warning)) return;
+              await window.removeOfflineQueueItem(record.operationId);
+              refreshQueuePanel();
+            });
+            actions.appendChild(remove);
+          }
+          row.appendChild(actions);
+          list.appendChild(row);
+        });
+      } catch (error) {
+        queueButton.hidden = true;
+      }
+    }
+    queueButton.addEventListener("click", () => { queuePanel.hidden = false; refreshQueuePanel(); });
+    queuePanel.querySelector("[data-queue-close]").addEventListener("click", () => { queuePanel.hidden = true; });
+    queuePanel.querySelector("[data-queue-sync]").addEventListener("click", async event => {
+      event.currentTarget.disabled = true;
+      await window.syncOfflineQueue({ retryFailed: true });
+      refreshQueuePanel();
+    });
+    window.addEventListener("app-offline-queue-changed", refreshQueuePanel);
+    refreshQueuePanel();
 
     function setupStandaloneMenu() {
       if (!isStandalone() || pwaMenu) return;
@@ -105,6 +201,7 @@
     }
 
     setupStandaloneMenu();
+    if (canCreateOffline) window.startOfflineFormDraft?.(document.querySelector("form"));
 
     function updateConnectionStatus() {
       const online = navigator.onLine;
@@ -115,21 +212,27 @@
         const notice = document.createElement("div");
         notice.id = "app-offline-notice";
         notice.setAttribute("role", "status");
-        notice.textContent = "Offline — reconnect to load current financial data. Collections and other changes need an internet connection.";
+        notice.textContent = canCreateOffline
+          ? "Offline — new records will be encrypted and queued on this device. Payments, edits, and deletes need internet."
+          : "Offline — reconnect to load current financial data and sync saved records.";
         document.body.appendChild(notice);
       } else if (online) document.getElementById("app-offline-notice")?.remove();
       let shield = document.getElementById("app-offline-shield");
-      if (!online && !shield) {
+      if (!online && !canCreateOffline && !shield) {
         shield = document.createElement("div");
         shield.id = "app-offline-shield";
         shield.setAttribute("role", "alert");
-        shield.textContent = "Current customer and financial information is unavailable offline. Reconnect to continue.";
+        shield.textContent = offlineEntryPaths.has(window.location.pathname) && !localStorage.getItem("loanSessionToken")
+          ? "Offline drafts need the Apps Script update and a fresh online sign-in. Connect to finish setup."
+          : "Current customer and financial information is unavailable offline. Reconnect to continue.";
         document.body.appendChild(shield);
       } else if (online) shield?.remove();
     }
     updateConnectionStatus();
     window.addEventListener("online", updateConnectionStatus);
     window.addEventListener("offline", updateConnectionStatus);
+    window.addEventListener("online", () => window.syncOfflineQueue?.({ retryFailed: true }));
+    if (navigator.onLine) setTimeout(() => window.syncOfflineQueue?.({ retryFailed: true }), 0);
 
     function updateInstallVisibility() {
       installButton.hidden = isStandalone() || (!installPrompt && !isIOS);

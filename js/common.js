@@ -11,6 +11,11 @@ const APPS_SCRIPT_READ_URLS = [
 const APP_DATA_CACHE_KEY = "loanAppDataCache_v1";
 const APP_DATA_CACHE_MAX_AGE_MS = 60000;
 const appDataRequests = new Map();
+const OFFLINE_QUEUE_DB_NAME = "loanManagerOfflineQueue";
+const OFFLINE_QUEUE_DB_VERSION = 2;
+let offlineQueueDbPromise = null;
+let offlineQueueSyncPromise = null;
+let currentOfflineFormDraftId = "";
 
 async function fetchAppData(view = "", forceRefresh = false) {
   if (!navigator.onLine) {
@@ -128,8 +133,345 @@ function invalidateAppDataCache() {
 
 async function postAppData(payload) {
   invalidateAppDataCache();
-  return fetch(APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
+  const operation = { ...payload };
+  delete operation.authToken;
+  if (!navigator.onLine) return queueOfflineCreate_(operation);
+
+  try {
+    const authToken = localStorage.getItem("loanSessionToken");
+    const response = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify(authToken ? { ...operation, authToken } : operation)
+    });
+    if (response.ok && currentOfflineFormDraftId && isAllowedOfflineCreate_(operation)) {
+      try {
+        if ((await response.clone().json()).status === "success") await deleteOfflineFormDraft_(currentOfflineFormDraftId);
+      } catch (_) {}
+    }
+    return response;
+  } catch (error) {
+    if (isAllowedOfflineCreate_(operation)) return queueOfflineCreate_(operation);
+    throw error;
+  }
 }
+
+function isAllowedOfflineCreate_(payload) {
+  const action = String(payload?.action || "");
+  if (["create", "create_group", "create_gold_loan", "create_indusind_account"].includes(action)) {
+    return !String(payload.id || "").trim();
+  }
+  return action === "save_personal_loan" && !String(payload.id || "").trim();
+}
+
+function openOfflineQueueDb_() {
+  if (!window.indexedDB) return Promise.reject(new Error("This browser does not support secure offline drafts."));
+  if (offlineQueueDbPromise) return offlineQueueDbPromise;
+  offlineQueueDbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(OFFLINE_QUEUE_DB_NAME, OFFLINE_QUEUE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("operations")) db.createObjectStore("operations", { keyPath: "operationId" });
+      if (!db.objectStoreNames.contains("keys")) db.createObjectStore("keys", { keyPath: "keyId" });
+      if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts", { keyPath: "draftId" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open offline storage."));
+    request.onblocked = () => reject(new Error("Offline storage is busy in another tab. Close duplicate app tabs and retry."));
+  }).catch(error => { offlineQueueDbPromise = null; throw error; });
+  return offlineQueueDbPromise;
+}
+
+function getOfflineQueueCryptoKey_(db) {
+  return new Promise(async (resolve, reject) => {
+    let generatedKey;
+    try { generatedKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
+    catch (error) { reject(new Error("Encrypted offline storage is unavailable in this browser.")); return; }
+
+    const transaction = db.transaction("keys", "readwrite");
+    const store = transaction.objectStore("keys");
+    const request = store.get("device-key-v1");
+    let resultKey;
+    request.onsuccess = () => {
+      if (request.result?.key) resultKey = request.result.key;
+      else {
+        resultKey = generatedKey;
+        store.put({ keyId: "device-key-v1", key: generatedKey });
+      }
+    };
+    request.onerror = () => reject(request.error || new Error("Could not load the offline encryption key."));
+    transaction.oncomplete = () => resolve(resultKey);
+    transaction.onerror = () => reject(transaction.error || new Error("Could not store the offline encryption key."));
+    transaction.onabort = () => reject(transaction.error || new Error("Offline key storage was interrupted."));
+  });
+}
+
+function offlineId_() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const value = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+    return (char === "x" ? value : (value & 3) | 8).toString(16);
+  });
+}
+
+async function queueOfflineCreate_(payload) {
+  if (!isAllowedOfflineCreate_(payload)) {
+    throw new Error("Offline sync currently supports new customer, loan, and account records only. Payments, edits, and deletes need an internet connection.");
+  }
+  if (!localStorage.getItem("loanSessionToken")) throw new Error("Offline sync needs the updated Apps Script deployment and a fresh online sign-in. Connect and sign in before saving offline drafts.");
+  if (!window.crypto?.subtle) throw new Error("Encrypted offline storage is unavailable in this browser.");
+
+  const db = await openOfflineQueueDb_();
+  const existing = await readOfflineQueueItems_();
+  if (existing.length >= 100) throw new Error("The offline queue is full. Connect and sync your saved records before adding more.");
+
+  const key = await getOfflineQueueCryptoKey_(db);
+  const operationId = offlineId_();
+  let owner = "";
+  try { owner = String(JSON.parse(localStorage.getItem("loanAuth") || "{}").username || "").trim(); } catch (_) {}
+  if (!owner) throw new Error("Could not confirm the signed-in account for this offline record.");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode(JSON.stringify(payload));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+  const record = {
+    operationId,
+    owner,
+    action: String(payload.action),
+    state: "pending",
+    createdAt: Date.now(),
+    attempts: 0,
+    iv: iv.buffer,
+    ciphertext,
+    lastError: ""
+  };
+
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction("operations", "readwrite");
+    transaction.objectStore("operations").add(record);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Could not save the encrypted offline record."));
+    transaction.onabort = () => reject(transaction.error || new Error("Offline record could not be saved."));
+  });
+  if (currentOfflineFormDraftId) {
+    try { await deleteOfflineFormDraft_(currentOfflineFormDraftId); }
+    catch (error) { console.warn("The offline draft could not be cleared after queueing.", error); }
+  }
+  window.__offlineQueueSuccessNotice = { at: Date.now() };
+  window.dispatchEvent(new CustomEvent("app-offline-queue-changed"));
+  return new Response(JSON.stringify({ status: "success", queued: true, operationId }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+}
+
+async function readOfflineQueueItems_() {
+  const db = await openOfflineQueueDb_();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("operations", "readonly").objectStore("operations").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error("Could not read the offline queue."));
+  });
+}
+
+async function updateOfflineQueueItem_(operationId, changes) {
+  const db = await openOfflineQueueDb_();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("operations", "readwrite");
+    const store = transaction.objectStore("operations");
+    const request = store.get(operationId);
+    request.onsuccess = () => { if (request.result) store.put({ ...request.result, ...changes }); };
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Could not update offline queue status."));
+  });
+}
+
+async function deleteOfflineQueueItem_(operationId) {
+  const db = await openOfflineQueueDb_();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("operations", "readwrite");
+    transaction.objectStore("operations").delete(operationId);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Could not remove the offline record."));
+  });
+}
+
+function offlineDraftFields_(form) {
+  const counts = new Map();
+  return Array.from(form.elements).filter(field => {
+    const type = String(field.type || "").toLowerCase();
+    return (field.name || field.id) && !["hidden", "file", "submit", "reset", "button", "image", "password"].includes(type) && !field.disabled;
+  }).map(field => {
+    const key = field.name || field.id;
+    const occurrence = counts.get(key) || 0;
+    counts.set(key, occurrence + 1);
+    return { key, occurrence, type: String(field.type || "text").toLowerCase(), value: ["checkbox", "radio"].includes(field.type) ? field.checked : field.value };
+  });
+}
+
+async function saveOfflineFormDraft_(form) {
+  if (!currentOfflineFormDraftId || navigator.onLine) return;
+  try {
+    const db = await openOfflineQueueDb_();
+    const key = await getOfflineQueueCryptoKey_(db);
+    const owner = String(JSON.parse(localStorage.getItem("loanAuth") || "{}").username || "").trim();
+    const draft = { fields: offlineDraftFields_(form), hasFiles: Array.from(form.querySelectorAll('input[type="file"]')).some(input => input.files?.length), owner };
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(draft)));
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("drafts", "readwrite");
+      transaction.objectStore("drafts").put({ draftId: currentOfflineFormDraftId, iv: iv.buffer, ciphertext, updatedAt: Date.now() });
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("Could not autosave the offline form."));
+    });
+    document.documentElement.dataset.offlineDraftSaved = "true";
+  } catch (error) {
+    console.warn("Could not autosave the encrypted offline form draft.", error);
+  }
+}
+
+async function readOfflineFormDraft_(draftId) {
+  const db = await openOfflineQueueDb_();
+  const record = await new Promise((resolve, reject) => {
+    const request = db.transaction("drafts", "readonly").objectStore("drafts").get(draftId);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("Could not load the saved form draft."));
+  });
+  if (!record) return null;
+  const key = await getOfflineQueueCryptoKey_(db);
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(record.iv) }, key, record.ciphertext);
+  return JSON.parse(new TextDecoder().decode(plaintext));
+}
+
+async function deleteOfflineFormDraft_(draftId) {
+  if (!draftId) return;
+  const db = await openOfflineQueueDb_();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction("drafts", "readwrite");
+    transaction.objectStore("drafts").delete(draftId);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Could not remove the saved form draft."));
+  });
+  document.documentElement.dataset.offlineDraftSaved = "false";
+}
+
+async function startOfflineFormDraft_(form) {
+  if (!form) return;
+  currentOfflineFormDraftId = `${location.pathname}${location.search}`;
+  try {
+    const saved = await readOfflineFormDraft_(currentOfflineFormDraftId);
+    if (saved) {
+      const currentUser = String(JSON.parse(localStorage.getItem("loanAuth") || "{}").username || "").trim();
+      if (currentUser && currentUser.toLowerCase() === String(saved.owner || "").toLowerCase()) {
+        if (window.confirm("An encrypted unsaved form is available on this device. Restore it?")) {
+          const occurrences = new Map();
+          Array.from(form.elements).forEach(field => {
+            const key = field.name || field.id;
+            const occurrence = occurrences.get(key) || 0;
+            occurrences.set(key, occurrence + 1);
+            const item = saved.fields.find(value => value.key === key && value.occurrence === occurrence);
+            if (!item) return;
+            if (["checkbox", "radio"].includes(item.type)) field.checked = Boolean(item.value);
+            else if (field.tagName === "SELECT" && item.value && !Array.from(field.options).some(option => option.value === String(item.value))) {
+              field.add(new Option(String(item.value), String(item.value)));
+              field.value = String(item.value);
+            } else field.value = item.value;
+          });
+          if (saved.hasFiles && typeof showToast === "function") showToast("Form fields restored. Select the photos again; browsers do not restore file inputs.", "warning");
+        } else {
+          await deleteOfflineFormDraft_(currentOfflineFormDraftId);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("Could not restore the encrypted offline form draft.", error);
+  }
+
+  let saveTimer = 0;
+  const scheduleSave = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveOfflineFormDraft_(form), 350);
+  };
+  form.addEventListener("input", scheduleSave);
+  form.addEventListener("change", scheduleSave);
+  form.addEventListener("reset", () => setTimeout(() => deleteOfflineFormDraft_(currentOfflineFormDraftId), 0));
+  window.addEventListener("offline", () => saveOfflineFormDraft_(form));
+  window.addEventListener("pagehide", () => saveOfflineFormDraft_(form));
+}
+
+window.startOfflineFormDraft = startOfflineFormDraft_;
+
+async function syncOneOfflineOperation_(record) {
+  const db = await openOfflineQueueDb_();
+  const key = await getOfflineQueueCryptoKey_(db);
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(record.iv) }, key, record.ciphertext);
+  const payload = JSON.parse(new TextDecoder().decode(plaintext));
+  const authToken = localStorage.getItem("loanSessionToken");
+  if (!authToken) throw new Error("Sign in again before syncing offline records.");
+  let currentUser = "";
+  try { currentUser = String(JSON.parse(localStorage.getItem("loanAuth") || "{}").username || "").trim(); } catch (_) {}
+  if (!currentUser || currentUser.toLowerCase() !== String(record.owner || "").toLowerCase()) {
+    await updateOfflineQueueItem_(record.operationId, { state: "needs-review", lastError: "Sign in with the account that created this offline record before syncing it." });
+    return { status: "needs-review", operationId: record.operationId };
+  }
+
+  await updateOfflineQueueItem_(record.operationId, { state: "processing", attempts: (record.attempts || 0) + 1, lastError: "" });
+  let response;
+  try {
+    response = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "sync_offline_operation", operationId: record.operationId, payload, authToken, username: currentUser })
+    });
+  } catch (error) {
+    await updateOfflineQueueItem_(record.operationId, { state: "pending", lastError: "Network unavailable; will retry." });
+    throw error;
+  }
+
+  let result;
+  try { result = await response.json(); }
+  catch (_) { result = { status: "error", code: "INVALID_RESPONSE", message: "The sync server returned an unreadable response." }; }
+
+  if (response.ok && result.status === "success") {
+    await deleteOfflineQueueItem_(record.operationId);
+    return { status: "synced", operationId: record.operationId };
+  }
+  if (result.code === "SYNC_UNCERTAIN") {
+    await updateOfflineQueueItem_(record.operationId, { state: "needs-review", lastError: result.message || "Server outcome needs review." });
+  } else {
+    await updateOfflineQueueItem_(record.operationId, { state: "failed", lastError: result.message || "The server rejected this record." });
+  }
+  return { status: result.code === "SYNC_UNCERTAIN" ? "needs-review" : "failed", operationId: record.operationId, message: result.message };
+}
+
+function syncOfflineQueue(options = {}) {
+  if (!navigator.onLine) return Promise.resolve({ synced: 0, remaining: true });
+  if (offlineQueueSyncPromise) return offlineQueueSyncPromise;
+  offlineQueueSyncPromise = (async () => {
+    const items = (await readOfflineQueueItems_()).sort((a, b) => a.createdAt - b.createdAt);
+    let synced = 0;
+    for (const item of items) {
+      if (item.state === "needs-review" || (item.state === "failed" && !options.retryFailed)) continue;
+      try {
+        const result = await syncOneOfflineOperation_(item);
+        if (result.status === "synced") synced++;
+        if (result.status === "needs-review" || result.status === "failed") {
+          window.dispatchEvent(new CustomEvent("app-offline-queue-changed"));
+          continue;
+        }
+      } catch (error) {
+        if (typeof showToast === "function") showToast(error.message || "Offline records are saved and will sync when the connection is available.", "warning");
+        break;
+      }
+    }
+    const remaining = (await readOfflineQueueItems_()).length > 0;
+    window.dispatchEvent(new CustomEvent("app-offline-queue-changed"));
+    if (synced && typeof showToast === "function") showToast(`${synced} offline record${synced === 1 ? "" : "s"} synced successfully.`, "success");
+    return { synced, remaining };
+  })().finally(() => { offlineQueueSyncPromise = null; });
+  return offlineQueueSyncPromise;
+}
+
+window.getOfflineQueueItems = readOfflineQueueItems_;
+window.syncOfflineQueue = syncOfflineQueue;
+window.removeOfflineQueueItem = deleteOfflineQueueItem_;
 
 async function syncPrintLogoSettings() {
   try {
@@ -257,7 +599,16 @@ function showToast(message, type = "auto") {
 }
 
 window.showToast = showToast;
-window.alert = function (message) { showToast(message); };
+window.alert = function (message) {
+  const queued = window.__offlineQueueSuccessNotice;
+  const text = String(message || "");
+  if (queued && Date.now() - queued.at < 15000 && /saved successfully|saved to the database|customer saved successfully/i.test(text)) {
+    window.__offlineQueueSuccessNotice = null;
+    showToast("Saved encrypted on this device. It will sync after you reconnect.", "warning");
+    return;
+  }
+  showToast(message);
+};
 
 function enforceLightMode() {
   document.documentElement.dataset.theme = "light";
@@ -515,6 +866,7 @@ function addAccountMenu() {
 
   document.getElementById("logout-button").addEventListener("click", function () {
     localStorage.removeItem("loanLoggedIn");
+    localStorage.removeItem("loanSessionToken");
     window.location.replace("Login.html");
   });
 }

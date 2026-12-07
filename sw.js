@@ -1,8 +1,12 @@
 /* Loan Management PWA service worker.
-   Only application assets are cached. Pages and all API responses stay network-only. */
-const STATIC_CACHE = "loan-manager-static-v2";
+   Financial/API data is never cached; only static app files and blank entry templates are stored. */
+const STATIC_CACHE = "loan-manager-static-v3";
 const APP_SHELL = [
   "/offline.html",
+  "/CustomerEntry.html",
+  "/GoldLoanEntry.html",
+  "/PersonalLoanEntry.html",
+  "/IndusindAccountEntry.html",
   "/manifest.webmanifest",
   "/favicon.svg",
   "/icons/icon-192.png",
@@ -24,22 +28,32 @@ const APP_SHELL = [
   "/css/metal_rates.css",
   "/css/gold-camera.css",
   "/css/account-menu.css",
+  "/css/theme.css",
   "/js/pwa.js",
   "/js/common.js",
   "/js/login.js",
   "/js/dashboard.js",
   "/js/customer_details.js",
   "/js/customer_entry.js",
+  "/js/customer_entry_camera.js",
+  "/js/customer_name_sort.js",
   "/js/customer_edit.js",
   "/js/report.js",
   "/js/gold_loan.js",
+  "/js/goldLoanEntry.js",
+  "/js/gold_loan_camera.js",
   "/js/gold_loan_details.js",
   "/js/gold_loan_emi.js",
+  "/js/metal_rates.js",
   "/js/personal_loan.js",
+  "/js/personal_loan_camera.js",
   "/js/personal_loan_details.js",
   "/js/personal_loan_payments.js",
   "/js/indusind_account.js",
   "/js/indusind_account_details.js",
+  "/js/indusind_logo_settings.js",
+  "/js/gold_print_logo_settings.js",
+  "/js/rd_print_logo_settings.js",
   "/js/settings.js"
 ];
 
@@ -70,9 +84,11 @@ self.addEventListener("fetch", event => {
   // Never intercept third-party resources, API requests, or navigations into a cache.
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () =>
-      (await caches.match("/offline.html")) || new Response("You are offline.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })
-    ));
+    event.respondWith(fetch(request).catch(async () => {
+      const entryPages = new Set(["/CustomerEntry.html", "/GoldLoanEntry.html", "/PersonalLoanEntry.html", "/IndusindAccountEntry.html"]);
+      const offlineEntry = entryPages.has(url.pathname) ? await caches.match(url.pathname) : null;
+      return offlineEntry || (await caches.match("/offline.html")) || new Response("You are offline.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }));
     return;
   }
 

@@ -198,7 +198,9 @@
       const response = await postAppData(payload);
       const result = await response.json();
       if (!response.ok || result.status !== "success") throw new Error(result.message || "Database did not save the entry.");
-      const message = result.updated ? "Entry updated in the database." : "Entry saved to the database.";
+      const message = result.queued
+        ? "Entry is encrypted on this device and will sync after you reconnect."
+        : result.updated ? "Entry updated in the database." : "Entry saved to the database.";
       if (result.updated) {
         byId("entry-id").value = result.id;
         lastPrintData = { record, photoSources };
