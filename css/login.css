@@ -129,6 +129,11 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:
     box-shadow: 0 6px 15px rgba(124, 59, 212, 0.25); 
     transform: translateY(-2px); 
 }
+.auth-card .primary-button.is-loading { color: #fff; background: #7c3bd4; }
+.auth-card .primary-button.is-success { color: #166534; background: #dcfce7; }
+.auth-card .primary-button.is-error { color: #b91c1c; background: #fee2e2; }
+.auth-card .primary-button.is-success:hover { color: #166534; background: #bbf7d0; }
+.auth-card .primary-button.is-error:hover { color: #b91c1c; background: #fecaca; }
 
 /* Error Message */
 .auth-card .form-message { font-size: 13px; margin-top: 5px; color: #e74c3c; text-align: center; font-weight: 600; min-height: 18px; }

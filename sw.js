@@ -1,6 +1,6 @@
 /* Loan Management PWA service worker.
    Financial/API data is never cached; only static app files and blank entry templates are stored. */
-const STATIC_CACHE = "loan-manager-static-v13";
+const STATIC_CACHE = "loan-manager-static-v15";
 const APP_SHELL = [
   "/offline.html",
   "/CustomerEntry.html",

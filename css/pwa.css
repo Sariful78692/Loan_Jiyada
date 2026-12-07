@@ -70,7 +70,7 @@
 #pwa-side-menu .nav-link { min-height: 46px; padding: 12px 13px; }
 #pwa-side-menu .submenu { transition: max-height .25s ease, opacity .2s ease, margin .2s ease; }
 #pwa-side-menu .nav-item.open > .submenu { max-height: 420px; }
-#pwa-side-menu .sidebar-account { display: block !important; margin-top: 18px; }
+#pwa-side-menu .sidebar-account { display: block !important; margin-top: 8px; padding-top: 8px; }
 body.pwa-menu-open { overflow: hidden; }
 #app-pwa-bar { z-index: 10700; }
 

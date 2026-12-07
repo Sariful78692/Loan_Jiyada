@@ -1,8 +1,14 @@
 const loginSubmitButton = document.querySelector('#login-form button[type="submit"]');
 const defaultLoginButtonText = loginSubmitButton?.innerText || "Sign In";
 if (new URLSearchParams(window.location.search).get("permission") === "denied" && loginSubmitButton) {
-    loginSubmitButton.innerText = "No access assigned";
+    setLoginButtonState(loginSubmitButton, "No access assigned", "error");
     loginSubmitButton.title = "This account has no page permissions. Sign in with an administrator account and assign access in Settings → User access.";
+}
+
+function setLoginButtonState(button, label, state) {
+    button.innerText = label;
+    button.classList.remove("is-loading", "is-success", "is-error");
+    if (state) button.classList.add(`is-${state}`);
 }
 
 document.getElementById("login-form").addEventListener("submit", async e => { 
@@ -13,7 +19,8 @@ document.getElementById("login-form").addEventListener("submit", async e => {
     const submitBtn = e.target.querySelector('button[type="submit"]');
 
     submitBtn.disabled = true;
-    submitBtn.innerText = "Checking...";
+    submitBtn.title = "";
+    setLoginButtonState(submitBtn, "Checking...", "loading");
 
     try {
         const res = await fetch(APPS_SCRIPT_URL, {
@@ -28,15 +35,15 @@ document.getElementById("login-form").addEventListener("submit", async e => {
 
         if (result.status === "success") {
             if (!result.authToken || !result.role || !result.permissions || typeof result.permissions !== "object") {
-                
-                messageEl.innerText = "The Apps Script deployment is outdated for user permissions. Deploy the updated AppsScript-BankDetails-Update.gs, then sign in again.";
+                setLoginButtonState(submitBtn, "Deployment outdated", "error");
+                submitBtn.title = "Deploy the updated AppsScript-BankDetails-Update.gs, then sign in again.";
                 submitBtn.disabled = false;
                 return;
             }
             const hasAssignedPermission = Object.values(result.permissions).some(value => Array.isArray(value) && value.length);
-            if (result.role !== "admin" && !hasAssignedPermission) {
-                
-                messageEl.innerText = "This account has no permissions yet. Sign in with the administrator account and assign access in Settings → User access.";
+            if (String(result.role).trim().toLowerCase() !== "admin" && !hasAssignedPermission) {
+                setLoginButtonState(submitBtn, "No access assigned", "error");
+                submitBtn.title = "Sign in with an administrator account and assign access in Settings → User access.";
                 submitBtn.disabled = false;
                 return;
             }
@@ -57,21 +64,23 @@ document.getElementById("login-form").addEventListener("submit", async e => {
             localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
 
             
-            submitBtn.innerText = "Login successful! Redirecting...";
+            setLoginButtonState(submitBtn, "Login successful! Redirecting...", "success");
 
             setTimeout(() => {
                 window.location.href = "Dashboard.html"; 
             }, 800);
         } else {
             
-            submitBtn.innerText = result.message || "Invalid username or password!";
+            setLoginButtonState(submitBtn, "Sign in failed", "error");
+            submitBtn.title = result.message || "Invalid username or password!";
             submitBtn.disabled = false;
         }
     } catch (err) {
         
-        submitBtn.innerText = err instanceof SyntaxError
+        setLoginButtonState(submitBtn, err instanceof SyntaxError ? "Invalid response" : "Connection error", "error");
+        submitBtn.title = err instanceof SyntaxError
             ? "Apps Script did not return JSON. Check the Web app deployment and access settings."
-            : "Could not reach Apps Script. Set the Web app to Execute as: Me and Who has access: Anyone, then deploy a new version.";
+            : "Could not reach Apps Script. Check the Web app URL and deployment access settings.";
         submitBtn.disabled = false;
         console.error(err);
     }
