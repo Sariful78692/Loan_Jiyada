@@ -1021,7 +1021,7 @@ function addMobileMenuToggle() {
     toggle.setAttribute("aria-label", isOpen ? "Close navigation menu" : "Open navigation menu");
     toggle.innerHTML = `<i class="fa-solid fa-${isOpen ? "xmark" : "bars"}" aria-hidden="true"></i>`;
   });
-  brand.appendChild(toggle);
+  document.body.appendChild(toggle);
 }
 
 function loadCustomLoanTypes() {
