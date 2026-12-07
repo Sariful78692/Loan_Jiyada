@@ -1,6 +1,9 @@
 const loginSubmitButton = document.querySelector('#login-form button[type="submit"]');
 const defaultLoginButtonText = loginSubmitButton?.innerText || "Sign In";
-if (new URLSearchParams(window.location.search).get("permission") === "denied" && loginSubmitButton) loginSubmitButton.innerText = "Access denied. Deploy updated script.";
+if (new URLSearchParams(window.location.search).get("permission") === "denied" && loginSubmitButton) {
+    loginSubmitButton.innerText = "No access assigned";
+    loginSubmitButton.title = "This account has no page permissions. Sign in with an administrator account and assign access in Settings → User access.";
+}
 
 document.getElementById("login-form").addEventListener("submit", async e => { 
     e.preventDefault(); 
