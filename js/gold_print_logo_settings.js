@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   preview.addEventListener("appimagesourceerror", () => {
     preview.hidden = true;
     defaultLabel.hidden = false;
-    showToast("Logo is saved, but Drive did not return a viewable image. Check the Drive sharing permission.", "error");
+    showToast("Logo saved. Preview could not load from Drive; check the file's sharing access.", "warning");
   });
 
   showLogo(localStorage.getItem("goldPrintLogoDataUrl"));

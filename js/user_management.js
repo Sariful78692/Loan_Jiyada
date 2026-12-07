@@ -17,8 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
   container.innerHTML = `
     <div class="card-header"><h3><i class="fa-solid fa-user-shield"></i> User access</h3><span class="info-text">Create staff accounts and choose which loan areas and actions they can use.</span></div>
     <form id="managed-user-form" class="managed-user-form">
-      <label>Username<input id="managed-username" autocomplete="off" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]+" placeholder="e.g. collector1"></label>
-      <label id="managed-password-label">Password<input id="managed-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label>
+      <label>Username<input id="managed-username" autocomplete="off" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._\\-]+" placeholder="e.g. collector1"></label>
+      <label id="managed-password-label">Password<div class="managed-password-input"><input id="managed-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"><button type="button" id="managed-password-toggle" aria-label="Show password">Show</button></div></label>
       <label>Recovery email (optional)<input id="managed-email" type="email" autocomplete="email" placeholder="staff@example.com"></label>
       <div class="permission-table-wrap"><table class="permission-table"><thead><tr><th>Loan / area</th>${actions.map(([, label]) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${modules.map(([key, label, enabled]) => `<tr><th>${label}</th>${actions.map(([action]) => `<td>${enabled.includes(action) ? `<label class="permission-check"><input type="checkbox" data-module="${key}" data-action="${action}" aria-label="${label} ${action}"><span></span></label>` : "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
       <div class="managed-user-actions"><button class="btn-save" type="submit" id="managed-user-submit">Create user</button><button class="btn-save managed-cancel" type="button" id="managed-user-cancel" hidden>Cancel edit</button></div>
@@ -33,10 +33,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const username = container.querySelector("#managed-username");
   const password = container.querySelector("#managed-password");
   const passwordLabel = container.querySelector("#managed-password-label");
+  const passwordToggle = container.querySelector("#managed-password-toggle");
   const email = container.querySelector("#managed-email");
   const submit = container.querySelector("#managed-user-submit");
   const cancel = container.querySelector("#managed-user-cancel");
   let editingUsername = "";
+  passwordToggle.addEventListener("click", () => {
+    const reveal = password.type === "password";
+    password.type = reveal ? "text" : "password";
+    passwordToggle.textContent = reveal ? "Hide" : "Show";
+    passwordToggle.setAttribute("aria-label", `${reveal ? "Hide" : "Show"} password`);
+  });
   const setSubmitFeedback = (text, state, restoreLabel) => {
     submit.textContent = text;
     submit.classList.remove("is-success", "is-error", "is-loading");
@@ -72,6 +79,9 @@ document.addEventListener("DOMContentLoaded", () => {
     form.reset();
     username.disabled = false;
     password.required = true;
+    password.type = "password";
+    passwordToggle.textContent = "Show";
+    passwordToggle.setAttribute("aria-label", "Show password");
     password.placeholder = "At least 8 characters";
     passwordLabel.firstChild.textContent = "Password";
     submit.textContent = "Create user";
