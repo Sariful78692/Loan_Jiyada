@@ -186,6 +186,18 @@
   scrollbar-color: rgba(255,255,255,0.2) transparent;
 }
 
+/* Keep long navigation menus independently scrollable while the account area stays reachable. */
+.sidebar .nav-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(118, 87, 232, .35) transparent;
+}
+.sidebar .nav-menu::-webkit-scrollbar { width: 5px; }
+.sidebar .nav-menu::-webkit-scrollbar-thumb { background: rgba(118, 87, 232, .28); border-radius: 10px; }
+
 .main-content {
   flex: 1;
   min-width: 0; /* content overflow ঠেকাতে */
