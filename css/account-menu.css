@@ -29,6 +29,9 @@
   cursor: default;
   transition: background 0.25s ease;
 }
+.account-avatar { position: relative; display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; overflow: hidden; border-radius: 50%; background: #f0ecff; }
+.account-avatar > i { font-size: 30px; color: #8a7bc4; }
+.account-avatar-image { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .account-user:hover {
   background: rgba(255,255,255,0.04);
 }
@@ -126,6 +129,8 @@ html:not([data-theme="dark"]) .account-user:hover {
 html:not([data-theme="dark"]) .account-user i {
   color: #8a7bc4;
 }
+html:not([data-theme="dark"]) .account-avatar { background: #f0ecff; }
+html:not([data-theme="dark"]) .account-avatar > i { color: #8a7bc4; }
 html:not([data-theme="dark"]) .account-user:hover i {
   color: #7657e8;
 }

@@ -64,27 +64,32 @@
           <p>Manage your account preferences securely.</p>
         </div>
 
-        <!-- 🟢 Username Section -->
-        <div class="settings-card animated-item" style="animation-delay: 0.1s;">
-          <div class="card-header">
-            <h3><i class="fa-solid fa-at"></i> Username</h3>
-            <span class="badge" id="display-current-username">Loading...</span>
-          </div>
-          <form id="form-username" class="compact-form">
-            <div class="input-row">
-              <div class="input-group">
-                <label>New Username</label>
-                <input type="text" id="new-username" placeholder="New username" required>
-              </div>
-              <div class="input-group">
-                <label>Current Password</label>
-                <input type="password" id="auth-password-user" placeholder="Required for changes" required>
-              </div>
-              <button type="submit" class="btn-save" id="btn-save-username">Save</button>
+        <section class="settings-card profile-photo-card animated-item" style="animation-delay: 0.1s;">
+          <div class="card-header"><h3><i class="fa-solid fa-circle-user"></i> <span id="profile-card-title">Profile</span></h3><span class="badge" id="display-current-username">Loading...</span></div>
+          <div class="profile-photo-controls">
+            <div class="profile-photo-preview" id="profile-photo-preview"><i class="fa-solid fa-circle-user" aria-hidden="true"></i><img id="profile-photo-image" alt="Your profile photo" hidden></div>
+            <div class="profile-photo-actions">
+              <strong id="profile-display-name">Loading...</strong>
+              <small>Photo shown beside your name in the sidebar.</small>
+              <label for="profile-photo-file">Choose an image</label>
+              <input id="profile-photo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+              <small>PNG, JPG, WEBP, or GIF. Maximum 1 MB.</small>
+              <div class="logo-settings-actions"><button type="button" class="btn-save" id="save-profile-photo">Upload photo</button><button type="button" class="btn-save logo-remove-button" id="remove-profile-photo">Remove photo</button></div>
             </div>
-          </form>
-        </div>
+          </div>
+          <div class="profile-username-section">
+            <h4><i class="fa-solid fa-at"></i> Change username</h4>
+            <form id="form-username" class="compact-form">
+              <div class="input-row">
+                <div class="input-group"><label>New Username</label><input type="text" id="new-username" placeholder="New username" required></div>
+                <div class="input-group"><label>Current Password</label><input type="password" id="auth-password-user" placeholder="Required for changes" required></div>
+                <button type="submit" class="btn-save" id="btn-save-username">Save</button>
+              </div>
+            </form>
+          </div>
+        </section>
 
+        <!-- 🟢 Username Section -->
         <!-- 🟢 Password Section -->
         <div class="settings-card animated-item" style="animation-delay: 0.2s;">
           <div class="card-header">
@@ -201,6 +206,7 @@
   </div>
 
   <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
+  <script src="js/profile_image_settings.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/user_management.js"></script>
   <script src="js/indusind_logo_settings.js"></script>

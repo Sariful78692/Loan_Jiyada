@@ -605,8 +605,8 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     
     // 🟢 Authentication actions
-    if (["login", "forgot_username", "reset_password", "change_username", "change_password", "change_recovery_email", "admin_list_users", "admin_create_user", "admin_update_user", "admin_toggle_user"].indexOf(data.action) !== -1) {
-      if (["change_username", "change_password", "change_recovery_email"].indexOf(data.action) !== -1) {
+    if (["login", "forgot_username", "reset_password", "change_username", "change_password", "change_recovery_email", "update_profile_image", "admin_list_users", "admin_create_user", "admin_update_user", "admin_toggle_user"].indexOf(data.action) !== -1) {
+      if (["change_username", "change_password", "change_recovery_email", "update_profile_image"].indexOf(data.action) !== -1) {
         var changingUser = getAppSessionUsername_(data.authToken);
         if (!changingUser || changingUser.toLowerCase() !== String(data.username || "").trim().toLowerCase()) {
           return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Sign in again before changing account details." });
@@ -615,7 +615,7 @@ function doPost(e) {
       if (String(data.action || "").indexOf("admin_") === 0 && !isAdminSession_(data.authToken)) {
         return jsonResponse({ status: "error", code: "PERMISSION_DENIED", message: "Only an administrator can manage users." });
       }
-      return jsonResponse(handleAuthAction(data, ss));
+      return jsonResponse(handleAuthAction(data, ss, "1tYYWYu7dyg4NCVD_mePsmvyX0fOdYDKa"));
     }
 
     var permissionContext = getAppPermissionContext_(data.authToken);
@@ -1961,13 +1961,13 @@ function getOrCreateUsersSheet(ss) {
   var sheet = ss.getSheetByName("Users");
   if (!sheet) {
     sheet = ss.insertSheet("Users");
-    sheet.appendRow(["Username", "Password Hash", "Salt", "Recovery Email", "Active", "Updated At", "Role", "Permissions"]);
-    sheet.getRange(1, 1, 1, 8).setFontWeight("bold");
+    sheet.appendRow(["Username", "Password Hash", "Salt", "Recovery Email", "Active", "Updated At", "Role", "Permissions", "Profile Image URL"]);
+    sheet.getRange(1, 1, 1, 9).setFontWeight("bold");
     var salt = Utilities.getUuid();
-    sheet.appendRow(["admin", hashPassword("admin123", salt), salt, "YOUR_EMAIL@example.com", "Yes", new Date(), "admin", ""]);
+    sheet.appendRow(["admin", hashPassword("admin123", salt), salt, "YOUR_EMAIL@example.com", "Yes", new Date(), "admin", "", ""]);
   } else {
     var headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0].map(function(value) { return String(value || "").trim(); });
-    ["Role", "Permissions"].forEach(function(name) {
+    ["Role", "Permissions", "Profile Image URL"].forEach(function(name) {
       if (headers.indexOf(name) < 0) {
         sheet.getRange(1, sheet.getLastColumn() + 1).setValue(name);
         headers.push(name);
@@ -2015,7 +2015,8 @@ function getUserRecord_(sheet, user) {
   var roleIndex = headers.indexOf("Role");
   var permissionsIndex = headers.indexOf("Permissions");
   var role = roleIndex >= 0 ? String(user.values[roleIndex] || "user").toLowerCase() : "user";
-  return { username: String(user.values[0]), active: String(user.values[4]).toLowerCase() === "yes", role: role, permissions: normalizeAppPermissions_(permissionsIndex >= 0 ? user.values[permissionsIndex] : "{}") };
+  var photoIndex = headers.indexOf("Profile Image URL");
+  return { username: String(user.values[0]), active: String(user.values[4]).toLowerCase() === "yes", role: role, permissions: normalizeAppPermissions_(permissionsIndex >= 0 ? user.values[permissionsIndex] : "{}"), profileImageUrl: photoIndex >= 0 ? String(user.values[photoIndex] || "") : "" };
 }
 
 function getAppPermissionContext_(token) {
@@ -2169,7 +2170,7 @@ function updatePassword(sheet, user, password) {
   sheet.getRange(user.row, 6).setValue(new Date());
 }
 
-function handleAuthAction(data, ss) {
+function handleAuthAction(data, ss, folderId) {
   var sheet = getOrCreateUsersSheet(ss);
   var action = data.action;
   var username = String(data.username || "").trim();
@@ -2179,7 +2180,26 @@ function handleAuthAction(data, ss) {
     var user = findUser(sheet, username);
     if (!passwordIsValid(user, data.password)) return { status: "error", message: "Incorrect username or password." };
     var account = getUserRecord_(sheet, user);
-    return { status: "success", username: account.username, recoveryEmail: String(user.values[3]), role: account.role, permissions: account.permissions, authToken: issueAppSessionToken_(account.username) };
+    return { status: "success", username: account.username, recoveryEmail: String(user.values[3]), role: account.role, permissions: account.permissions, profileImageUrl: account.profileImageUrl, authToken: issueAppSessionToken_(account.username) };
+  }
+  if (action === "update_profile_image") {
+    var profileUser = findUser(sheet, username);
+    if (!profileUser) return { status: "error", message: "User account not found." };
+    var profileHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    var profileCol = profileHeaders.indexOf("Profile Image URL") + 1;
+    var profileUrl = "";
+    if (data.removeProfileImage) {
+      sheet.getRange(profileUser.row, profileCol).clearContent();
+    } else {
+      var profileMime = String(data.profileImageMimeType || "");
+      var profileBase64 = String(data.profileImageBase64 || "");
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(profileMime) || !profileBase64 || profileBase64.length > 1500000) return { status: "error", message: "Choose a supported image no larger than 1 MB." };
+      profileUrl = uploadImageToDrive(profileBase64, profileMime, "Profile-" + profileUser.values[0] + "-" + new Date().getTime(), folderId);
+      if (!profileUrl) return { status: "error", message: "Could not upload the profile image. Check Drive access and try again." };
+      sheet.getRange(profileUser.row, profileCol).setValue(profileUrl);
+    }
+    sheet.getRange(profileUser.row, profileHeaders.indexOf("Updated At") + 1).setValue(new Date());
+    return { status: "success", profileImageUrl: profileUrl };
   }
   if (action === "admin_list_users") {
     return { status: "success", users: listManagedUsers_(sheet) };
@@ -2205,6 +2225,14 @@ function handleAuthAction(data, ss) {
     createRow[createHeaders.indexOf("Updated At")] = new Date();
     createRow[createHeaders.indexOf("Role")] = "user";
     createRow[createHeaders.indexOf("Permissions")] = JSON.stringify(newPermissions);
+    var newProfileBase64 = String(data.profileImageBase64 || "");
+    if (newProfileBase64) {
+      var newProfileMime = String(data.profileImageMimeType || "");
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(newProfileMime) || newProfileBase64.length > 1500000) return { status: "error", message: "Choose a supported profile image no larger than 1 MB." };
+      var newProfileUrl = uploadImageToDrive(newProfileBase64, newProfileMime, "Profile-" + newName + "-" + new Date().getTime(), folderId);
+      if (!newProfileUrl) return { status: "error", message: "Could not upload the profile image. Check Drive access and try again." };
+      createRow[createHeaders.indexOf("Profile Image URL")] = newProfileUrl;
+    }
     sheet.appendRow(createRow);
     return { status: "success", message: "User created." };
   }
@@ -2224,8 +2252,19 @@ function handleAuthAction(data, ss) {
       if (updatedPassword && updatedPassword.length < 8) return { status: "error", message: "Set a password with at least 8 characters, or leave it blank to keep the current password." };
       var updatedEmail = String(data.recoveryEmail || "").trim().toLowerCase();
       if (updatedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updatedEmail)) return { status: "error", message: "Enter a valid recovery email." };
+      var profileImageUrl = "";
+      if (data.removeProfileImage) profileImageUrl = "";
+      else if (data.profileImageBase64) {
+        var profileMimeType = String(data.profileImageMimeType || "");
+        var profileImageBase64 = String(data.profileImageBase64 || "");
+        if (!/^image\/(png|jpeg|webp|gif)$/i.test(profileMimeType) || profileImageBase64.length > 1500000) return { status: "error", message: "Choose a supported profile image no larger than 1 MB." };
+        profileImageUrl = uploadImageToDrive(profileImageBase64, profileMimeType, "Profile-" + targetUser.values[0] + "-" + new Date().getTime(), folderId);
+        if (!profileImageUrl) return { status: "error", message: "Could not upload the profile image. Check Drive access and try again." };
+      }
       if (updatedPassword) updatePassword(sheet, targetUser, updatedPassword);
       sheet.getRange(targetUser.row, permissionsCol).setValue(JSON.stringify(updatedPermissions));
+      var profileImageCol = updateHeaders.indexOf("Profile Image URL") + 1;
+      if (data.removeProfileImage || profileImageUrl) sheet.getRange(targetUser.row, profileImageCol).setValue(profileImageUrl);
       if (data.recoveryEmail !== undefined) {
         sheet.getRange(targetUser.row, updateHeaders.indexOf("Recovery Email") + 1).setValue(updatedEmail);
       }
@@ -2285,7 +2324,8 @@ function listManagedUsers_(sheet) {
   var roleIndex = headers.indexOf("Role"), permissionIndex = headers.indexOf("Permissions");
   var rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues() : [];
   return rows.map(function(row) {
-    return { username: String(row[0]), recoveryEmail: String(row[3] || ""), active: String(row[4]).toLowerCase() === "yes", role: String(row[roleIndex] || "user").toLowerCase(), permissions: normalizeAppPermissions_(row[permissionIndex]) };
+    var photoIndex = headers.indexOf("Profile Image URL");
+    return { username: String(row[0]), recoveryEmail: String(row[3] || ""), active: String(row[4]).toLowerCase() === "yes", role: String(row[roleIndex] || "user").toLowerCase(), permissions: normalizeAppPermissions_(row[permissionIndex]), profileImageUrl: photoIndex >= 0 ? String(row[photoIndex] || "") : "" };
   });
 }
 

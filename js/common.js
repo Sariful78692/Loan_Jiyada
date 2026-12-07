@@ -1,7 +1,7 @@
 // ---------------- Common Setup (সব পেজে চলবে) ---------------- //
 
 // আপনার Google Apps Script এর আসল /exec URL — echo/temporary URL কখনো এখানে বসাবেন না
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby6qyDOTjy4P-nRgRGqejXtXhApv9_Y_HEgIVDQGSRy0u5annZgas5eTvYsLeU7auqF5Q/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby76A98DkXozYPWwzN-43_0PGQUOSNAuXS6joHBekRkx_VOYUF2oIaMLgvPlI5SuxxJMw/exec";
 const APPS_SCRIPT_READ_URLS = [
   APPS_SCRIPT_URL
 ];
@@ -15,7 +15,9 @@ function hasAppPermission(module, action) {
   try {
     const permissions = JSON.parse(localStorage.getItem("loanPermissions") || "{}");
     const assigned = Array.isArray(permissions[module]) ? permissions[module] : [];
-    return action === "view" ? assigned.some(value => value !== "create" && value !== "view") : assigned.includes(action);
+    return action === "view"
+      ? assigned.includes("view") || assigned.some(value => value !== "create" && value !== "view")
+      : assigned.includes(action);
   } catch (_) { return false; }
 }
 window.hasAppPermission = hasAppPermission;
@@ -577,6 +579,25 @@ function setImageSourceWithFallback(image, source) {
   image.src = candidates[0];
 }
 
+function applyProfilePhotoToSidebar_(source) {
+  const avatar = document.querySelector(".sidebar-account .account-avatar");
+  const image = avatar?.querySelector(".account-avatar-image");
+  if (!avatar || !image) return;
+  image.addEventListener("appimagesourceerror", () => {
+    image.hidden = true;
+    avatar.classList.remove("has-photo");
+  }, { once: true });
+  if (!source) {
+    image.removeAttribute("src");
+    image.hidden = true;
+    avatar.classList.remove("has-photo");
+    return;
+  }
+  image.hidden = false;
+  avatar.classList.add("has-photo");
+  setImageSourceWithFallback(image, source);
+}
+
 // App-wide floating notifications. Existing alert() calls are redirected here so
 // users never get a blocking browser popup for routine save/error/delete messages.
 function showToast(message, type = "auto") {
@@ -917,17 +938,32 @@ function applyAppPermissionUi_() {
     let needed = null;
     if (target.startsWith("dashboard.html")) needed = ["dashboard", "view"];
     else if (target.startsWith("customerentry.html")) needed = target.includes("mode=group") ? ["group", "create"] : ["rd", "create"];
-    else if (target.startsWith("customerdetails.html")) needed = [appLoanModule_(new URL(link.href).searchParams.get("loan") || "RD Loan"), "view"];
+    else if (target.startsWith("customerdetails.html")) {
+      const linkParams = new URL(link.href).searchParams;
+      needed = [appLoanModule_(linkParams.get("loan") || "RD Loan"), linkParams.get("mode") === "collect" ? "collect" : "view"];
+    }
     else if (target.startsWith("groupdetails.html")) needed = ["group", "view"];
-    else if (target.startsWith("goldloan")) needed = ["gold", target.includes("entry") ? "create" : "view"];
-    else if (target.startsWith("personalloan")) needed = ["personal", target.includes("entry") ? "create" : "view"];
-    else if (target.startsWith("indusindaccount")) needed = ["indusind", target.includes("entry") ? "create" : "view"];
+    else if (target.startsWith("goldloanemi.html")) needed = ["gold", "collect"];
     else if (target.startsWith("goldloanreport.html")) needed = ["gold", "view"];
+    else if (target.startsWith("goldloanentry.html")) needed = ["gold", new URL(link.href).searchParams.has("edit") ? "edit" : "create"];
+    else if (target.startsWith("goldloan")) needed = ["gold", "view"];
+    else if (target.startsWith("personalloanemi.html")) needed = ["personal", "collect"];
     else if (target.startsWith("personalloanreport.html")) needed = ["personal", "view"];
+    else if (target.startsWith("personalloanentry.html")) needed = ["personal", new URL(link.href).searchParams.has("edit") ? "edit" : "create"];
+    else if (target.startsWith("personalloan")) needed = ["personal", "view"];
+    else if (target.startsWith("indusindaccountentry.html")) needed = ["indusind", new URL(link.href).searchParams.has("id") ? "edit" : "create"];
+    else if (target.startsWith("indusindaccount")) needed = ["indusind", "view"];
     else if (/report\.html/i.test(target)) needed = ["reports", "view"];
     else if (target.startsWith("settings.html")) needed = ["settings", "view"];
     if (needed && !hasAppPermission(needed[0], needed[1])) link.closest("li")?.remove();
   });
+  document.querySelectorAll(".sidebar .nav-item.has-submenu").forEach(item => {
+    const submenu = item.querySelector(":scope > .submenu");
+    if (submenu && !submenu.querySelector("a[href]")) item.remove();
+  });
+  if (!hasAppPermission("settings", "view")) {
+    document.querySelectorAll(".sidebar .account-action[title='Settings']").forEach(button => button.remove());
+  }
   if (path.endsWith("settings.html") && !hasAppPermission("settings", "manage")) {
     document.querySelectorAll(".indusind-logo-settings").forEach(card => { card.hidden = true; });
   }
@@ -949,18 +985,20 @@ function addAccountMenu() {
   const accountMenu = document.createElement("div");
   accountMenu.className = "sidebar-account";
   accountMenu.innerHTML = `
-    <div class="account-user"><i class="fa-solid fa-circle-user"></i><div>${authData.username}<span>Signed in</span></div></div>
+    <div class="account-user"><span class="account-avatar"><i class="fa-solid fa-circle-user" aria-hidden="true"></i><img class="account-avatar-image" alt="Profile photo" hidden></span><div>${authData.username}<span>Signed in</span></div></div>
     <div class="account-actions">
       <button class="account-action" type="button" title="Settings" aria-label="Settings" onclick="window.location.href='Settings.html'"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
       <button class="account-action logout" type="button" title="Logout" aria-label="Logout" id="logout-button"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></button>
     </div>`;
   sidebar.appendChild(accountMenu);
+  applyProfilePhotoToSidebar_(localStorage.getItem("loanProfileImageUrl"));
 
   document.getElementById("logout-button").addEventListener("click", function () {
     localStorage.removeItem("loanLoggedIn");
     localStorage.removeItem("loanSessionToken");
     localStorage.removeItem("loanRole");
     localStorage.removeItem("loanPermissions");
+    localStorage.removeItem("loanProfileImageUrl");
     try { sessionStorage.clear(); } catch (_) {}
     window.location.replace("Login.html");
   });

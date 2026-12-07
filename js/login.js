@@ -43,8 +43,10 @@ document.getElementById("login-form").addEventListener("submit", async e => {
             localStorage.setItem("loanLoggedIn", "true");
             if (result.authToken) localStorage.setItem("loanSessionToken", result.authToken);
             else localStorage.removeItem("loanSessionToken");
-            localStorage.setItem("loanRole", result.role || "user");
+            localStorage.setItem("loanRole", String(result.role || "user").trim().toLowerCase());
             localStorage.setItem("loanPermissions", JSON.stringify(result.permissions || {}));
+            if (result.profileImageUrl) localStorage.setItem("loanProfileImageUrl", result.profileImageUrl);
+            else localStorage.removeItem("loanProfileImageUrl");
             try { sessionStorage.clear(); } catch (_) {}
             
             // Settings এর রিকভারি ডেটা যেন মুছে না যায়, তাই আপডেট করা হচ্ছে

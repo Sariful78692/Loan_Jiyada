@@ -4,8 +4,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     let currentAuth = JSON.parse(localStorage.getItem("loanAuth")) || { username: "admin" };
-    
-    document.getElementById("display-current-username").innerText = `Current username: ${currentAuth.username}`;
+    const currentUsername = currentAuth.username || "admin";
+    document.getElementById("display-current-username").innerText = `Current username: ${currentUsername}`;
+    document.getElementById("profile-display-name")?.replaceChildren(document.createTextNode(currentUsername));
+    const profileTitle = document.getElementById("profile-card-title");
+    if (profileTitle) profileTitle.textContent = localStorage.getItem("loanRole") === "admin" ? "Admin profile" : "User profile";
 
     // Update Username
     document.getElementById("form-username").addEventListener("submit", async function (e) {
