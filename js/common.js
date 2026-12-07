@@ -13,6 +13,9 @@ const APP_DATA_CACHE_MAX_AGE_MS = 60000;
 const appDataRequests = new Map();
 
 async function fetchAppData(view = "", forceRefresh = false) {
+  if (!navigator.onLine) {
+    throw new Error("You are offline. Reconnect to load current customer and loan information.");
+  }
   const cacheKey = view ? `${APP_DATA_CACHE_KEY}_${view}` : APP_DATA_CACHE_KEY;
   try {
     if (forceRefresh) throw new Error("Fresh data requested");

@@ -11,6 +11,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Loan Manager">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/pwa.css?v=1">
 </head>
 <body>
 <div class="app-container">
@@ -70,4 +78,5 @@
 </div>
 <div class="gold-camera-modal" id="personal-loan-camera-modal" role="dialog" aria-modal="true" aria-labelledby="personal-loan-camera-title" hidden><div class="gold-camera-dialog"><div class="gold-camera-heading"><h2 id="personal-loan-camera-title">Take Live Photo</h2><button type="button" data-camera-close aria-label="Close camera"><i class="fa-solid fa-xmark"></i></button></div><video id="personal-loan-camera-video" autoplay playsinline></video><div class="gold-camera-actions"><button type="button" class="btn-secondary" data-camera-close>Cancel</button><button type="button" class="btn-primary" id="personal-loan-camera-capture"><i class="fa-solid fa-camera"></i> Capture Photo</button></div></div></div>
 <script src="js/common.js?v=20261130-purple-account-actions-1"></script><script src="js/personal_loan_camera.js?v=20261102-camera-1"></script><script src="js/personal_loan.js?v=20261123-print-photos-1"></script>
+  <script src="/js/pwa.js?v=1"></script>
 </body></html>

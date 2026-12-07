@@ -3,6 +3,7 @@
 <head>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=indusind-1">
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Reports - Loan Management</title>
   <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
   <link rel="stylesheet" href="css/table.css">
@@ -115,6 +116,14 @@
       @page { size: portrait; margin: 10mm; }
     }
   </style>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Loan Manager">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/pwa.css?v=1">
 </head>
 <body>
   <div class="app-container">
@@ -295,5 +304,6 @@
 
   <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
   <script src="js/report.js?v=20261130-hide-collection-id-3"></script>
+  <script src="/js/pwa.js?v=1"></script>
 </body>
 </html>
