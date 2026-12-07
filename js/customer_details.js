@@ -922,6 +922,7 @@ function printCollectionDetails() {
   const installmentAmount = getCustomerInstallmentAmount(customer, receivedAmount, paidDays);
   let durationDays = getCustomerDurationDays(customer, installmentAmount);
   if (!durationDays && paidDays > 0) durationDays = 365;
+  const customerDates = getCustomerDates(customer, durationDays, customerCollections);
   const storedTotal = Number(String(customer["Total Amount"] || customer["Total Loan Amount"] || customer["Total RD Amount"] || customer["Total Amount (RD)"] || "").replace(/[^0-9.-]/g, "")) || 0;
   const totalAmount = storedTotal || installmentAmount * durationDays;
   const interestPercent = Number(String(customer["Interest %"] || customer["Interest Rate (%)"] || customer["Interest Rate"] || 0).replace(/[^0-9.-]/g, "")) || 0;
@@ -935,8 +936,8 @@ function printCollectionDetails() {
     ["Total Paid Amount", document.getElementById("collection-total-paid").textContent],
     ["Due Amount", document.getElementById("collection-due-amount").textContent],
     ["Maturity Amount", formatMoney(maturityAmount)],
-    ["Start Date", printDate(document.getElementById("collection-start-date").value)],
-    ["End Date", printDate(document.getElementById("collection-end-date").value)],
+    ["Start Date", customerDates.startDate],
+    ["End Date", customerDates.endDate],
     ["Last Payment Date", document.getElementById("last-payment-date").textContent]
   ];
   const detailRows = rows.map(([label, value]) => `<tr><th>${escapeReceiptHtml(label)}</th><td>${escapeReceiptHtml(value)}</td></tr>`).join("");
