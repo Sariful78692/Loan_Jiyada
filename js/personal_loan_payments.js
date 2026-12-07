@@ -7,7 +7,7 @@
   let databasePayments = null;
   const readPayments = () => databasePayments !== null ? databasePayments : readLocalPayments();
   const loadDatabasePayments = async () => {
-    const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_payments&t=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_payments&${appAuthQuery_()}&t=${Date.now()}`, { cache: "no-store" });
     const data = await response.json();
     if (!response.ok || !Array.isArray(data.personal_loan_payments)) throw new Error(data.message || "Personal Loan payment storage is unavailable. Deploy the updated Apps Script.");
     return data.personal_loan_payments;
@@ -67,7 +67,7 @@
     return refreshed;
   };
   const loadEntries = async () => {
-    const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_entries&t=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_entries&${appAuthQuery_()}&t=${Date.now()}`, { cache: "no-store" });
     const data = await response.json();
     if (!response.ok || !Array.isArray(data.personal_loan_entries)) throw new Error(data.message || "Could not load Personal Loan accounts.");
     return data.personal_loan_entries;
@@ -78,6 +78,9 @@
     const search = document.getElementById("personal-emi-search");
     const pageSizeSelect = document.getElementById("personal-emi-page-size");
     const paymentModal = document.getElementById("personal-payment-modal");
+    const canCollect = !window.hasAppPermission || window.hasAppPermission("personal", "collect");
+    const modalCollectButton = document.getElementById("personal-payment-collect");
+    if (modalCollectButton && !canCollect) modalCollectButton.hidden = true;
     let selectedEntry = null;
     let selectedInstallmentDates = [];
     let currentPage = 1;
@@ -121,7 +124,8 @@
         const installmentAmount = nextInstallmentAmount(entry, paid.length, total - due);
         const photo = entry["Customer Photo URL"] ? `<img class="personal-emi-photo" data-customer-photo="${esc(entry["Customer Photo URL"])}" alt="${esc(entry["Customer Name"] || "Customer")} photo" loading="lazy">` : "—";
         const isClosed = paid.length >= count || due <= 0;
-        return `<tr><td>${photo}</td><td>${esc(entry["Customer Name"])}</td><td>${esc(entry["Mobile Number"])}</td><td>${esc(entry["Loan Type"])}</td><td>${wholeMoney(total)}</td><td>${wholeMoney(due)}</td><td>${count} ${periodLabel}</td><td>${wholeMoney(installmentAmount || (count ? Math.round(total / count) : 0))}</td><td>${paid.length} / ${count}</td><td>${isClosed ? "Complete" : paid.length + 1}</td><td><button type="button" class="btn-primary${isClosed ? " is-closed" : ""}" data-pay="${esc(entry.ID)}" ${isClosed ? "disabled" : ""}>${isClosed ? "Closed" : "Pay installment"}</button></td></tr>`;
+        const actionButton = canCollect ? `<button type="button" class="btn-primary${isClosed ? " is-closed" : ""}" data-pay="${esc(entry.ID)}" ${isClosed ? "disabled" : ""}>${isClosed ? "Closed" : "Pay installment"}</button>` : "View only";
+        return `<tr><td>${photo}</td><td>${esc(entry["Customer Name"])}</td><td>${esc(entry["Mobile Number"])}</td><td>${esc(entry["Loan Type"])}</td><td>${wholeMoney(total)}</td><td>${wholeMoney(due)}</td><td>${count} ${periodLabel}</td><td>${wholeMoney(installmentAmount || (count ? Math.round(total / count) : 0))}</td><td>${paid.length} / ${count}</td><td>${isClosed ? "Complete" : paid.length + 1}</td><td>${actionButton}</td></tr>`;
       }).join("") : '<tr><td colspan="11" style="padding:24px;text-align:center">No matching Personal Loan accounts found.</td></tr>';
       paymentPage.querySelectorAll("[data-customer-photo]").forEach(image => {
         if (typeof setImageSourceWithFallback === "function") setImageSourceWithFallback(image, image.dataset.customerPhoto);

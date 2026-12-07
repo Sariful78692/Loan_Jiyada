@@ -61,8 +61,8 @@ async function fetchCustomers() {
   }
 
   try {
-    const view = isRdLoanPage ? "rd_customer_details" : "";
-    const data = await fetchAppData(view);
+    const view = isRdLoanPage ? "rd_customer_details" : isGroupDetailsPage ? "group_details" : "loan_customers";
+    const data = await fetchAppData(view, false, currentLoanFilter || "Group Loan");
     applyCustomerDetailsData(data);
 
   } catch (err) {
@@ -115,6 +115,8 @@ function renderTable(data) {
   const firstIndex = (currentCustomerPage - 1) * pageSize;
   const pageData = data.slice(firstIndex, firstIndex + pageSize);
   const isRdLoanPage = String(currentLoanFilter || "").trim().toLowerCase() === "rd loan";
+  const pageModule = isGroupDetailsPage || String(currentLoanFilter || "").toLowerCase().includes("group") ? "group" : "rd";
+  const can = (action) => window.hasAppPermission ? window.hasAppPermission(pageModule, action) : true;
   const showRdPaymentSummaryColumns = isRdLoanPage && isRdCollectPage;
   const dateColumns = isRdLoanPage ? `
       <th style="padding: 8px 7px; font-weight: bold; white-space: nowrap;">Start Date</th>
@@ -190,62 +192,62 @@ function renderTable(data) {
     
     if (isGroupDetailsPage) {
       actionButtonsHtml = `
-        <button onclick="editCustomer('${custId}', 'Group_Customers')" style="background:#eab308;color:#fff;padding:6px 10px;border:0;border-radius:4px;cursor:pointer;margin-right:5px" title="Edit group customer">
+        ${can("edit") ? `<button onclick="editCustomer('${custId}', 'Group_Customers')" style="background:#eab308;color:#fff;padding:6px 10px;border:0;border-radius:4px;cursor:pointer;margin-right:5px" title="Edit group customer">
           <i class="fa-solid fa-pen-to-square"></i>
-        </button>
-        <button onclick="deleteCustomer('${custId}', 'Group_Customers')" style="background:#ef4444;color:#fff;padding:6px 10px;border:0;border-radius:4px;cursor:pointer" title="Delete group customer">
+        </button>` : ""}
+        ${can("delete") ? `<button onclick="deleteCustomer('${custId}', 'Group_Customers')" style="background:#ef4444;color:#fff;padding:6px 10px;border:0;border-radius:4px;cursor:pointer" title="Delete group customer">
           <i class="fa-solid fa-trash"></i>
-        </button>
+        </button>` : ""}
       `;
     } else if (loanStatus === "closed") {
       actionButtonsHtml = isRdCollectPage ? `
         <span style="color:#64748b;font-weight:bold;font-size:12px;background:#f1f5f9;padding:6px 10px;border-radius:4px;display:inline-block;margin-right:4px"><i class="fa-solid fa-lock"></i> Closed</span>
-        <button onclick="reopenCustomerLoan('${custId}')" style="background:linear-gradient(110deg,#2563eb,#4f46e5);color:white;padding:6px 10px;border:0;border-radius:7px;cursor:pointer;font-weight:700;box-shadow:0 3px 8px rgba(37,99,235,.18)" title="Re-open this loan"><i class="fa-solid fa-arrow-rotate-left"></i> Re-open</button>
+        ${can("reopen") ? `<button onclick="reopenCustomerLoan('${custId}')" style="background:linear-gradient(110deg,#2563eb,#4f46e5);color:white;padding:6px 10px;border:0;border-radius:7px;cursor:pointer;font-weight:700;box-shadow:0 3px 8px rgba(37,99,235,.18)" title="Re-open this loan"><i class="fa-solid fa-arrow-rotate-left"></i> Re-open</button>` : ""}
       ` : `
         <span style="color: #64748b; font-weight: bold; font-size: 12px; background: #f1f5f9; padding: 6px 10px; border-radius: 4px; margin-right: 5px; display: inline-block;">
           <i class="fa-solid fa-lock"></i> Closed
         </span>
-        <button onclick="reopenCustomerLoan('${custId}')" style="background: #3b82f6; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Re-activate Loan">
+        ${can("reopen") ? `<button onclick="reopenCustomerLoan('${custId}')" style="background: #3b82f6; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Re-activate Loan">
           <i class="fa-solid fa-unlock"></i> Re-open
-        </button>
+        </button>` : ""}
       `;
     } else if (isRdLoanPage) {
       let collectBtn = "";
       if (!isRdCollectPage) {
         collectBtn = "";
       } else if (totalRdAmount > 0 && receivedRdAmount >= totalRdAmount - 0.005) {
-        collectBtn = `
-          <button onclick="closeCustomerLoan('${custId}')" style="background: #dc2626; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Close RD">
+        collectBtn = can("close") ? `
+          ${can("close") ? `<button onclick="closeCustomerLoan('${custId}')" style="background: #dc2626; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Close RD">
             <i class="fa-solid fa-lock"></i> RD Close
-          </button>
-        `;
+          </button>` : ""}
+        ` : "";
       } else {
         collectBtn = `
-          <button onclick="openCollectionModal('${custId}')" style="background: #10b981; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Collect Payment">
+          ${can("collect") ? `<button onclick="openCollectionModal('${custId}')" style="background: #10b981; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Collect Payment">
             <i class="fa-solid fa-indian-rupee-sign"></i> Collect
-          </button>
-          <button onclick="closeCustomerLoan('${custId}', true)" style="background:#dc2626;color:white;padding:6px 10px;border:0;border-radius:4px;cursor:pointer" title="Manually close this loan before full payment">
+          </button>` : ""}
+          ${can("close") ? `<button onclick="closeCustomerLoan('${custId}', true)" style="background:#dc2626;color:white;padding:6px 10px;border:0;border-radius:4px;cursor:pointer" title="Manually close this loan before full payment">
             <i class="fa-solid fa-lock"></i> Manual Close
-          </button>
+          </button>` : ""}
         `;
       }
 
       actionButtonsHtml = isRdCollectPage ? collectBtn : `
-        <button onclick="editCustomer('${custId}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
+        ${can("edit") ? `<button onclick="editCustomer('${custId}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
           <i class="fa-solid fa-pen-to-square"></i>
-        </button>
-        <button onclick="deleteCustomer('${custId}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Delete">
+        </button>` : ""}
+        ${can("delete") ? `<button onclick="deleteCustomer('${custId}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Delete">
           <i class="fa-solid fa-trash"></i>
-        </button>
+        </button>` : ""}
       `;
     } else {
       actionButtonsHtml = `
-        <button onclick="editCustomer('${custId}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
+        ${can("edit") ? `<button onclick="editCustomer('${custId}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
           <i class="fa-solid fa-pen-to-square"></i>
-        </button>
-        <button onclick="deleteCustomer('${custId}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Delete">
+        </button>` : ""}
+        ${can("delete") ? `<button onclick="deleteCustomer('${custId}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Delete">
           <i class="fa-solid fa-trash"></i>
-        </button>
+        </button>` : ""}
       `;
     }
 
@@ -647,7 +649,7 @@ function updateLastPaymentDateDisplay() {
   document.getElementById("last-payment-date").textContent = dateValue
     ? new Date(`${dateValue}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
     : "No payments yet";
-  document.getElementById("delete-last-payment-date").hidden = !record;
+  document.getElementById("delete-last-payment-date").hidden = !record || (window.hasAppPermission && !window.hasAppPermission("rd", "delete"));
 }
 
 function updateCollectionDateMinimum() {

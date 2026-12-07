@@ -122,8 +122,8 @@ function renderGoldLoanCustomers() {
       <td>${goldHtml(loan.Status || "Active")}${isEmi ? `<small class="gold-emi-count">${emiCount}/${Number(loan["Loan Tenure"] || 0)} EMI paid</small>` : ""}</td>
       <td class="gold-row-actions">
         <button class="gold-action gold-print" type="button" data-action="print" data-id="${id}" title="Print application" aria-label="Print application"><i class="fa-solid fa-print"></i></button>
-        <a class="gold-action gold-edit" href="GoldLoanEntry.html?edit=${encodeURIComponent(loan.ID)}" title="Edit"><i class="fa-solid fa-pen"></i></a>
-        <button class="gold-action gold-delete" type="button" data-action="delete" data-id="${id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+        ${!window.hasAppPermission || window.hasAppPermission("gold", "edit") ? `<a class="gold-action gold-edit" href="GoldLoanEntry.html?edit=${encodeURIComponent(loan.ID)}" title="Edit"><i class="fa-solid fa-pen"></i></a>` : ""}
+        ${!window.hasAppPermission || window.hasAppPermission("gold", "delete") ? `<button class="gold-action gold-delete" type="button" data-action="delete" data-id="${id}" title="Delete"><i class="fa-solid fa-trash"></i></button>` : ""}
       </td>
     </tr>`;
   }).join("");

@@ -12,20 +12,8 @@ async function generateGoldApplicationId() {
   appNoField.readOnly = true;
 
   try {
-    const data = await fetchAppData();
-    const goldLoans = data.gold_loans || [];
-    
-    if (goldLoans.length > 0) {
-      const lastItem = goldLoans[goldLoans.length - 1];
-      const lastId = lastItem["Application No"] || lastItem["applicationNo"] || "";
-      
-      if (lastId.includes("AppGold-")) {
-        const numPart = parseInt(lastId.replace("AppGold-", "")) || 0;
-        appNoField.value = `AppGold-${numPart + 1}`;
-      } else {
-        appNoField.value = `AppGold-${goldLoans.length + 1}`;
-      }
-    }
+    const data = await fetchAppData("gold_application_no");
+    appNoField.value = data.nextApplicationNo || "AppGold-1";
   } catch (err) {
     console.error("Could not fetch latest application number, using default.", err);
   }

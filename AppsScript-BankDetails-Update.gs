@@ -1,4 +1,14 @@
+var INTERNAL_CACHE_WARMER_ = false;
+
 function doGet(e) {
+  var requestParams = e && e.parameter ? e.parameter : {};
+  var readContext = INTERNAL_CACHE_WARMER_ ? { role: "admin", active: true, permissions: {} } : getAppPermissionContext_(requestParams.authToken);
+  if (!readContext) return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Sign in to access this data." });
+  var requestedView = String(requestParams.view || "");
+  var requiredRead = requestedView === "loan_customers" ? { module: moduleForLoanType_(requestParams.loanType), action: "view" } : requestedView ? permissionForView_(requestedView) : { module: "dashboard", action: "view" };
+  if (!requiredRead || (requestedView !== "app_settings" && !hasAppPermission_(readContext, requiredRead.module, requiredRead.action))) {
+    return jsonResponse({ status: "error", code: "PERMISSION_DENIED", message: "Your account does not have permission to view this information." });
+  }
   // A manual spreadsheet edit/delete can leave script cache entries stale.
   // Pages that explicitly request fresh data clear those entries before reading.
   if (e && e.parameter && e.parameter.refresh === "1") clearDashboardCache();
@@ -10,6 +20,18 @@ function doGet(e) {
   }
   if (e && e.parameter && e.parameter.view === "gold_emi_report") {
     return doGetGoldEmiReportData();
+  }
+  if (e && e.parameter && e.parameter.view === "gold_application_no") {
+    var goldNumberSheet = getOrCreateGoldSheet(SpreadsheetApp.getActiveSpreadsheet());
+    var goldNumberHeaders = goldNumberSheet.getRange(1, 1, 1, goldNumberSheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    var appNoIndex = goldNumberHeaders.indexOf("Application No"), highestAppNo = 0;
+    if (appNoIndex >= 0 && goldNumberSheet.getLastRow() > 1) {
+      goldNumberSheet.getRange(2, appNoIndex + 1, goldNumberSheet.getLastRow() - 1, 1).getDisplayValues().forEach(function(row) {
+        var match = String(row[0] || "").match(/^AppGold-(\d+)$/i);
+        if (match) highestAppNo = Math.max(highestAppNo, Number(match[1]) || 0);
+      });
+    }
+    return jsonResponse({ nextApplicationNo: "AppGold-" + (highestAppNo + 1) });
   }
   if (e && e.parameter && e.parameter.view === "indusind_accounts") {
     var accountsSheet = getOrCreateIndusindAccountsSheet(SpreadsheetApp.getActiveSpreadsheet());
@@ -33,7 +55,7 @@ function doGet(e) {
   var cache = CacheService.getScriptCache();
   var cached = getChunkedCacheText_(cache, "dashboard_data_v2");
   if (cached !== null) {
-    return ContentService.createTextOutput(cached).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse(filterDashboardDataForPermissions_(JSON.parse(cached), readContext));
   }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -179,7 +201,7 @@ function doGet(e) {
     // ক্যাশ ফেইল করলেও সমস্যা নেই
   }
 
-  return ContentService.createTextOutput(finalOutput).setMimeType(ContentService.MimeType.JSON);
+  return jsonResponse(filterDashboardDataForPermissions_(JSON.parse(finalOutput), readContext));
 }
 
 function getChunkedCacheText_(cache, cacheKey) {
@@ -429,15 +451,16 @@ function installDashboardCacheWarmer() {
 
 function warmDashboardCache() {
   var cache = CacheService.getScriptCache();
-  if (cache.get("dashboard_data_v2") === null) {
-    doGet({ parameter: {} });
+  INTERNAL_CACHE_WARMER_ = true;
+  try {
+    if (cache.get("dashboard_data_v2") === null) doGet({ parameter: {} });
+    if (cache.get("rd_customer_details_v1") === null) doGet({ parameter: { view: "rd_customer_details" } });
+    if (cache.get("collection_report_v1") === null) doGet({ parameter: { view: "collection_report" } });
+    if (cache.get("gold_emi_report_v1") === null) doGet({ parameter: { view: "gold_emi_report" } });
+    if (cache.get("customer_report_v1") === null) doGet({ parameter: { view: "customer_report" } });
+  } finally {
+    INTERNAL_CACHE_WARMER_ = false;
   }
-  if (cache.get("rd_customer_details_v1") === null) {
-    doGet({ parameter: { view: "rd_customer_details" } });
-  }
-  if (cache.get("collection_report_v1") === null) doGet({ parameter: { view: "collection_report" } });
-  if (cache.get("gold_emi_report_v1") === null) doGet({ parameter: { view: "gold_emi_report" } });
-  if (cache.get("customer_report_v1") === null) doGet({ parameter: { view: "customer_report" } });
 }
 
 // Adds the Bank Details columns to existing customer sheets only once.
@@ -582,16 +605,28 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     
     // 🟢 Authentication actions
-    if (["login", "forgot_username", "reset_password", "change_username", "change_password"].indexOf(data.action) !== -1) {
+    if (["login", "forgot_username", "reset_password", "change_username", "change_password", "change_recovery_email", "admin_list_users", "admin_create_user", "admin_update_user", "admin_toggle_user"].indexOf(data.action) !== -1) {
+      if (["change_username", "change_password", "change_recovery_email"].indexOf(data.action) !== -1) {
+        var changingUser = getAppSessionUsername_(data.authToken);
+        if (!changingUser || changingUser.toLowerCase() !== String(data.username || "").trim().toLowerCase()) {
+          return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Sign in again before changing account details." });
+        }
+      }
+      if (String(data.action || "").indexOf("admin_") === 0 && !isAdminSession_(data.authToken)) {
+        return jsonResponse({ status: "error", code: "PERMISSION_DENIED", message: "Only an administrator can manage users." });
+      }
       return jsonResponse(handleAuthAction(data, ss));
     }
 
-    if (data.action === "sync_offline_operation") {
-      if (!isValidAppSessionToken_(data.authToken)) {
-        return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Your session expired. Sign in again before syncing." });
-      }
-      return jsonResponse(processOfflineOperation_(ss, data));
+    var permissionContext = getAppPermissionContext_(data.authToken);
+    var permissionPayload = data.action === "sync_offline_operation" ? data.payload : data;
+    var requiredAction = permissionForPost_(ss, permissionPayload || {});
+    if (!permissionContext) return jsonResponse({ status: "error", code: "AUTH_REQUIRED", message: "Sign in again to continue." });
+    if (!requiredAction || !hasAppPermission_(permissionContext, requiredAction.module, requiredAction.action)) {
+      return jsonResponse({ status: "error", code: "PERMISSION_DENIED", message: "Your account does not have permission to perform this action." });
     }
+
+    if (data.action === "sync_offline_operation") return jsonResponse(processOfflineOperation_(ss, data));
 
     var custSheet = ss.getSheets()[0];
     var goldSheet = getOrCreateGoldSheet(ss);
@@ -1926,12 +1961,179 @@ function getOrCreateUsersSheet(ss) {
   var sheet = ss.getSheetByName("Users");
   if (!sheet) {
     sheet = ss.insertSheet("Users");
-    sheet.appendRow(["Username", "Password Hash", "Salt", "Recovery Email", "Active", "Updated At"]);
-    sheet.getRange(1, 1, 1, 6).setFontWeight("bold");
+    sheet.appendRow(["Username", "Password Hash", "Salt", "Recovery Email", "Active", "Updated At", "Role", "Permissions"]);
+    sheet.getRange(1, 1, 1, 8).setFontWeight("bold");
     var salt = Utilities.getUuid();
-    sheet.appendRow(["admin", hashPassword("admin123", salt), salt, "YOUR_EMAIL@example.com", "Yes", new Date()]);
+    sheet.appendRow(["admin", hashPassword("admin123", salt), salt, "YOUR_EMAIL@example.com", "Yes", new Date(), "admin", ""]);
+  } else {
+    var headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    ["Role", "Permissions"].forEach(function(name) {
+      if (headers.indexOf(name) < 0) {
+        sheet.getRange(1, sheet.getLastColumn() + 1).setValue(name);
+        headers.push(name);
+      }
+    });
+    var roleCol = headers.indexOf("Role") + 1;
+    var permissionCol = headers.indexOf("Permissions") + 1;
+    var activeRows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues() : [];
+    var hasAdmin = activeRows.some(function(row) { return String(row[roleCol - 1] || "").toLowerCase() === "admin" && String(row[4] || "").toLowerCase() === "yes"; });
+    if (!hasAdmin) {
+      var adminIndex = activeRows.findIndex(function(row) { return String(row[0] || "").trim().toLowerCase() === "admin" && String(row[4] || "").toLowerCase() === "yes"; });
+      if (adminIndex < 0) adminIndex = activeRows.findIndex(function(row) { return String(row[4] || "").toLowerCase() === "yes"; });
+      if (adminIndex >= 0) sheet.getRange(adminIndex + 2, roleCol).setValue("admin");
+    }
+    for (var rowIndex = 0; rowIndex < activeRows.length; rowIndex++) {
+      if (!String(activeRows[rowIndex][permissionCol - 1] || "").trim()) sheet.getRange(rowIndex + 2, permissionCol).setValue("{}");
+    }
   }
   return sheet;
+}
+
+var APP_PERMISSION_ACTIONS_ = { dashboard: ["view"], rd: ["view", "create", "collect", "edit", "delete", "close", "reopen"], gold: ["view", "create", "collect", "edit", "delete"], group: ["view", "create", "collect", "edit", "delete", "close", "reopen"], personal: ["view", "create", "collect", "edit", "delete"], indusind: ["view", "create", "edit", "delete"], reports: ["view", "edit", "delete"], settings: ["view", "manage"] };
+
+function defaultAppPermissions_() {
+  var result = {};
+  Object.keys(APP_PERMISSION_ACTIONS_).forEach(function(module) { result[module] = []; });
+  return result;
+}
+
+function normalizeAppPermissions_(permissions) {
+  var source = permissions;
+  if (typeof source === "string") { try { source = JSON.parse(source || "{}"); } catch (error) { source = {}; } }
+  source = source && typeof source === "object" ? source : {};
+  var result = defaultAppPermissions_();
+  Object.keys(APP_PERMISSION_ACTIONS_).forEach(function(module) {
+    var values = Array.isArray(source[module]) ? source[module] : [];
+    result[module] = APP_PERMISSION_ACTIONS_[module].filter(function(action) { return values.indexOf(action) >= 0; });
+  });
+  return result;
+}
+
+function getUserRecord_(sheet, user) {
+  if (!user) return null;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+  var roleIndex = headers.indexOf("Role");
+  var permissionsIndex = headers.indexOf("Permissions");
+  var role = roleIndex >= 0 ? String(user.values[roleIndex] || "user").toLowerCase() : "user";
+  return { username: String(user.values[0]), active: String(user.values[4]).toLowerCase() === "yes", role: role, permissions: normalizeAppPermissions_(permissionsIndex >= 0 ? user.values[permissionsIndex] : "{}") };
+}
+
+function getAppPermissionContext_(token) {
+  var username = getAppSessionUsername_(token);
+  if (!username) return null;
+  var sheet = getOrCreateUsersSheet(SpreadsheetApp.getActiveSpreadsheet());
+  var user = findUser(sheet, username);
+  var record = getUserRecord_(sheet, user);
+  return record && record.active ? record : null;
+}
+
+function isAdminSession_(token) {
+  var context = getAppPermissionContext_(token);
+  return Boolean(context && context.role === "admin");
+}
+
+function hasAppPermission_(context, module, action) {
+  if (!context || !context.active) return false;
+  if (context.role === "admin") return true;
+  var assigned = context.permissions[module] || [];
+  if (action === "view" && assigned.some(function(value) { return value !== "create" && value !== "view"; })) return true;
+  return assigned.indexOf(action) >= 0;
+}
+
+function permissionForView_(view) {
+  var views = { rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"], customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_application_no: ["gold", "create"], indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"], app_settings: ["settings", "view"] };
+  var permission = views[view];
+  return permission ? { module: permission[0], action: permission[1] } : null;
+}
+
+function filterDashboardDataForPermissions_(data, context) {
+  if (context.role === "admin") return data;
+  var permissions = context.permissions;
+  function allowed(module) { return hasAppPermission_(context, module, "view") || hasAppPermission_(context, module, "collect") || hasAppPermission_(context, module, "edit") || hasAppPermission_(context, module, "delete"); }
+  var output = { customers: [], group_customers: [], collections: [], closed_collections: [], gold_loans: [], gold_emi_payments: [] };
+  output.customers = (data.customers || []).filter(function(item) {
+    var type = String(item["Loan Type"] || "").toLowerCase();
+    return type.indexOf("gold") < 0 && (type.indexOf("group") >= 0 ? allowed("group") : allowed("rd"));
+  });
+  if (allowed("group")) output.group_customers = data.group_customers || [];
+  if (allowed("gold")) output.gold_loans = data.gold_loans || [], output.gold_emi_payments = data.gold_emi_payments || [];
+  var ids = {};
+  output.customers.concat(output.group_customers, output.gold_loans).forEach(function(item) { ids[String(item.ID || item["Customer ID"] || "")] = true; });
+  output.collections = (data.collections || []).filter(function(item) { return ids[String(item["Customer ID"] || "")] || (allowed("gold") && String(item["Loan Type"] || "").toLowerCase().indexOf("gold") >= 0); });
+  output.closed_collections = (data.closed_collections || []).filter(function(item) { return ids[String(item["Customer ID"] || "")] || (allowed("gold") && String(item["Loan Type"] || "").toLowerCase().indexOf("gold") >= 0); });
+  return output;
+}
+
+function findLoanModule_(ss, id, preferredSheet) {
+  var value = String(id || "");
+  if (value.indexOf("GROUP-") === 0 || preferredSheet === "Group_Customers") return "group";
+  if (value.indexOf("GL-") === 0 || value.indexOf("GOLD-") === 0) return "gold";
+  if (value.indexOf("PL-") === 0) return "personal";
+  if (value.indexOf("IA-") === 0) return "indusind";
+  var customerSheet = ss.getSheets()[0];
+  if (customerSheet && customerSheet.getLastRow() > 1) {
+    var customerData = customerSheet.getDataRange().getValues();
+    var customerHeaders = customerData[0].map(function(header) { return String(header || "").trim(); });
+    var customerIdColumn = customerHeaders.indexOf("ID"), customerLoanColumn = customerHeaders.indexOf("Loan Type");
+    if (customerIdColumn >= 0) for (var customerRow = 1; customerRow < customerData.length; customerRow++) {
+      if (String(customerData[customerRow][customerIdColumn]) === value) return moduleForLoanType_(customerLoanColumn >= 0 ? customerData[customerRow][customerLoanColumn] : "");
+    }
+  }
+  var ssSheets = ss.getSheets();
+  for (var s = 0; s < ssSheets.length; s++) {
+    var name = ssSheets[s].getName();
+    if (["Group_Customers", "Gold_Loans", "Personal_Loan_Entries", "Indusind_Accounts"].indexOf(name) < 0) continue;
+    if (ssSheets[s].getLastRow() < 2) continue;
+    var values = ssSheets[s].getRange(2, 1, ssSheets[s].getLastRow() - 1, 1).getDisplayValues();
+    if (values.some(function(row) { return String(row[0]) === value; })) return name === "Group_Customers" ? "group" : name === "Gold_Loans" ? "gold" : name === "Personal_Loan_Entries" ? "personal" : "indusind";
+  }
+  return "rd";
+}
+
+function findCollectionModule_(ss, collectionId) {
+  var target = String(collectionId || "");
+  var sheets = ss.getSheets();
+  for (var s = 0; s < sheets.length; s++) {
+    var name = sheets[s].getName();
+    if (name !== "Collections" && name.indexOf("Collections_") !== 0 && name !== "Closed_Collections") continue;
+    if (sheets[s].getLastRow() < 2) continue;
+    var values = sheets[s].getDataRange().getValues();
+    for (var r = 1; r < values.length; r++) if (String(values[r][0]) === target) return moduleForLoanType_(values[r][3]);
+  }
+  return "rd";
+}
+
+function moduleForLoanType_(loanType) {
+  var value = String(loanType || "").toLowerCase();
+  if (value.indexOf("gold") >= 0) return "gold";
+  if (value.indexOf("group") >= 0) return "group";
+  if (value.indexOf("personal") >= 0) return "personal";
+  if (value.indexOf("indusind") >= 0) return "indusind";
+  return "rd";
+}
+
+function permissionForPost_(ss, data) {
+  var action = String(data.action || "");
+  var module = "", permission = "";
+  if (action === "create") module = moduleForLoanType_(data.loanType), permission = "create";
+  else if (action === "create_group") module = "group", permission = "create";
+  else if (["update", "delete", "disable", "enable"].indexOf(action) >= 0) module = findLoanModule_(ss, data.id, data.sheet || data.targetSheet), permission = action === "update" ? "edit" : action === "delete" ? "delete" : "edit";
+  else if (["collectInstallment", "collectInstallments"].indexOf(action) >= 0) module = moduleForLoanType_(data.loanType), permission = "collect";
+  else if (["update_collection", "delete_collection"].indexOf(action) >= 0) module = findCollectionModule_(ss, data.collectionId || data.id), permission = action === "update_collection" ? "edit" : "delete";
+  else if (action === "close_loan" || action === "reopen_loan") module = findLoanModule_(ss, data.customerId), permission = action === "close_loan" ? "close" : "reopen";
+  else if (action === "create_gold_loan") module = "gold", permission = "create";
+  else if (action === "update_gold_loan") module = "gold", permission = "edit";
+  else if (action === "delete_gold_loan") module = "gold", permission = "delete";
+  else if (["record_gold_emi_payment", "record_gold_emi_installment", "record_gold_daily_interest_payment"].indexOf(action) >= 0) module = "gold", permission = "collect";
+  else if (action === "save_personal_loan") module = "personal", permission = String(data.id || "").trim() ? "edit" : "create";
+  else if (action === "delete_personal_loan") module = "personal", permission = "delete";
+  else if (action === "collect_personal_loan_installments") module = "personal", permission = "collect";
+  else if (action === "create_indusind_account") module = "indusind", permission = "create";
+  else if (action === "update_indusind_account") module = "indusind", permission = "edit";
+  else if (action === "delete_indusind_account") module = "indusind", permission = "delete";
+  else if (["save_app_logo", "delete_app_logo"].indexOf(action) >= 0) module = "settings", permission = "manage";
+  else return null;
+  return { module: module, action: permission };
 }
 
 function hashPassword(password, salt) {
@@ -1976,7 +2178,62 @@ function handleAuthAction(data, ss) {
   if (action === "login") {
     var user = findUser(sheet, username);
     if (!passwordIsValid(user, data.password)) return { status: "error", message: "Incorrect username or password." };
-    return { status: "success", username: String(user.values[0]), recoveryEmail: String(user.values[3]), authToken: issueAppSessionToken_(String(user.values[0])) };
+    var account = getUserRecord_(sheet, user);
+    return { status: "success", username: account.username, recoveryEmail: String(user.values[3]), role: account.role, permissions: account.permissions, authToken: issueAppSessionToken_(account.username) };
+  }
+  if (action === "admin_list_users") {
+    return { status: "success", users: listManagedUsers_(sheet) };
+  }
+  if (action === "admin_create_user") {
+    var newName = String(data.username || "").trim();
+    var newPassword = String(data.password || "");
+    var newEmail = String(data.recoveryEmail || "").trim().toLowerCase();
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(newName)) return { status: "error", message: "Username must be 3–40 characters and use letters, numbers, dot, underscore, or hyphen." };
+    if (newPassword.length < 8) return { status: "error", message: "Set a password with at least 8 characters." };
+    if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return { status: "error", message: "Enter a valid recovery email." };
+    var newPermissions = normalizeAppPermissions_(data.permissions);
+    if (!hasAnyAppPermission_(newPermissions)) return { status: "error", message: "Assign at least one permission to this user." };
+    if (findUser(sheet, newName)) return { status: "error", message: "That username already exists." };
+    var createSalt = Utilities.getUuid();
+    var createHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    var createRow = new Array(createHeaders.length).fill("");
+    createRow[createHeaders.indexOf("Username")] = newName;
+    createRow[createHeaders.indexOf("Password Hash")] = hashPassword(newPassword, createSalt);
+    createRow[createHeaders.indexOf("Salt")] = createSalt;
+    createRow[createHeaders.indexOf("Recovery Email")] = newEmail;
+    createRow[createHeaders.indexOf("Active")] = "Yes";
+    createRow[createHeaders.indexOf("Updated At")] = new Date();
+    createRow[createHeaders.indexOf("Role")] = "user";
+    createRow[createHeaders.indexOf("Permissions")] = JSON.stringify(newPermissions);
+    sheet.appendRow(createRow);
+    return { status: "success", message: "User created." };
+  }
+  if (action === "admin_update_user" || action === "admin_toggle_user") {
+    var targetUser = findUser(sheet, data.targetUsername);
+    if (!targetUser) return { status: "error", message: "User not found." };
+    var targetRecord = getUserRecord_(sheet, targetUser);
+    if (targetRecord.role === "admin") return { status: "error", message: "Administrator accounts cannot be edited or disabled here." };
+    var updateHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    var roleCol = updateHeaders.indexOf("Role") + 1;
+    var permissionsCol = updateHeaders.indexOf("Permissions") + 1;
+    var activeCol = updateHeaders.indexOf("Active") + 1;
+    if (action === "admin_update_user") {
+      var updatedPermissions = normalizeAppPermissions_(data.permissions);
+      if (!hasAnyAppPermission_(updatedPermissions)) return { status: "error", message: "Assign at least one permission, or disable the account." };
+      var updatedPassword = String(data.password || "");
+      if (updatedPassword && updatedPassword.length < 8) return { status: "error", message: "Set a password with at least 8 characters, or leave it blank to keep the current password." };
+      var updatedEmail = String(data.recoveryEmail || "").trim().toLowerCase();
+      if (updatedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updatedEmail)) return { status: "error", message: "Enter a valid recovery email." };
+      if (updatedPassword) updatePassword(sheet, targetUser, updatedPassword);
+      sheet.getRange(targetUser.row, permissionsCol).setValue(JSON.stringify(updatedPermissions));
+      if (data.recoveryEmail !== undefined) {
+        sheet.getRange(targetUser.row, updateHeaders.indexOf("Recovery Email") + 1).setValue(updatedEmail);
+      }
+    }
+    else sheet.getRange(targetUser.row, activeCol).setValue(data.active ? "Yes" : "No");
+    sheet.getRange(targetUser.row, roleCol).setValue("user");
+    sheet.getRange(targetUser.row, updateHeaders.indexOf("Updated At") + 1).setValue(new Date());
+    return { status: "success", message: action === "admin_update_user" ? "Permissions updated." : "User status updated." };
   }
   if (action === "forgot_username") {
     var emailUser = findUserByEmail(sheet, email);
@@ -2003,7 +2260,7 @@ function handleAuthAction(data, ss) {
     if (newUsername.length < 3) return { status: "error", message: "Username must have at least 3 characters." };
     if (findUser(sheet, newUsername)) return { status: "error", message: "This username is already in use." };
     sheet.getRange(nameUser.row, 1).setValue(newUsername); sheet.getRange(nameUser.row, 6).setValue(new Date());
-    return { status: "success", username: newUsername };
+    return { status: "success", username: newUsername, authToken: issueAppSessionToken_(newUsername) };
   }
   if (action === "change_password") {
     var passwordUser = findUser(sheet, username);
@@ -2012,7 +2269,28 @@ function handleAuthAction(data, ss) {
     updatePassword(sheet, passwordUser, data.newPassword);
     return { status: "success" };
   }
+  if (action === "change_recovery_email") {
+    var recoveryUser = findUser(sheet, username);
+    if (!passwordIsValid(recoveryUser, data.currentPassword)) return { status: "error", message: "Current password is incorrect." };
+    var recoveryHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+    sheet.getRange(recoveryUser.row, recoveryHeaders.indexOf("Recovery Email") + 1).setValue(String(data.recoveryEmail || "").trim().toLowerCase());
+    sheet.getRange(recoveryUser.row, recoveryHeaders.indexOf("Updated At") + 1).setValue(new Date());
+    return { status: "success" };
+  }
   return { status: "error", message: "Unsupported authentication action." };
+}
+
+function listManagedUsers_(sheet) {
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
+  var roleIndex = headers.indexOf("Role"), permissionIndex = headers.indexOf("Permissions");
+  var rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues() : [];
+  return rows.map(function(row) {
+    return { username: String(row[0]), recoveryEmail: String(row[3] || ""), active: String(row[4]).toLowerCase() === "yes", role: String(row[roleIndex] || "user").toLowerCase(), permissions: normalizeAppPermissions_(row[permissionIndex]) };
+  });
+}
+
+function hasAnyAppPermission_(permissions) {
+  return Object.keys(permissions || {}).some(function(module) { return Array.isArray(permissions[module]) && permissions[module].length > 0; });
 }
 
 function issueAppSessionToken_(username) {

@@ -270,7 +270,7 @@
   async function loadEditEntry(editId) {
     setMessage("Loading entry from database…");
     try {
-      const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_entries&t=${Date.now()}`, { cache: "no-store" });
+      const response = await fetch(`${APPS_SCRIPT_URL}?view=personal_loan_entries&${appAuthQuery_()}&t=${Date.now()}`, { cache: "no-store" });
       const data = await response.json();
       const saved = (data.personal_loan_entries || []).find(entry => String(entry.ID) === editId);
       if (!saved) throw new Error("Entry not found in database.");

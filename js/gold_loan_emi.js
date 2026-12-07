@@ -175,7 +175,7 @@ function renderGoldEmiLoans() {
     const firstCell = isDailyInterest
       ? `${goldEmiEscape(displayGoldEmiDate(firstDate))}<small class="gold-emi-count">Daily interest repayment</small>`
       : `${goldEmiEscape(displayGoldEmiDate(firstDate))}<small class="gold-emi-count">Next EMI: ${goldEmiEscape(displayGoldEmiDate(nextDate))} (${paid}/${tenure} paid)</small>`;
-    const action = isDailyInterest
+    const action = window.hasAppPermission && !window.hasAppPermission("gold", "collect") ? '<span class="gold-status">Collection unavailable</span>' : isDailyInterest
       ? Number(loan["Outstanding Principal"] ?? loan["Loan Amount Requested"] ?? 0) <= 0
         ? '<span class="gold-status">Close Loan</span>'
         : `<button type="button" class="gold-action gold-pay" data-loan-id="${goldEmiEscape(loan.ID)}" title="Collect interest for ${dailyInterestDaysDue} unpaid days"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Collect</button>`

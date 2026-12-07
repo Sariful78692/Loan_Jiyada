@@ -1,14 +1,16 @@
+const loginSubmitButton = document.querySelector('#login-form button[type="submit"]');
+const defaultLoginButtonText = loginSubmitButton?.innerText || "Sign In";
+if (new URLSearchParams(window.location.search).get("permission") === "denied" && loginSubmitButton) loginSubmitButton.innerText = "Access denied. Deploy updated script.";
+
 document.getElementById("login-form").addEventListener("submit", async e => { 
     e.preventDefault(); 
     
     const enteredUser = document.getElementById("login-username").value.trim();
     const enteredPass = document.getElementById("login-password").value;
-    const messageEl = document.getElementById("login-message");
     const submitBtn = e.target.querySelector('button[type="submit"]');
 
     submitBtn.disabled = true;
-    messageEl.style.color = "#64748b";
-    messageEl.innerText = "Checking...";
+    submitBtn.innerText = "Checking...";
 
     try {
         const res = await fetch(APPS_SCRIPT_URL, {
@@ -22,30 +24,49 @@ document.getElementById("login-form").addEventListener("submit", async e => {
         const result = await res.json();
 
         if (result.status === "success") {
+            if (!result.authToken || !result.role || !result.permissions || typeof result.permissions !== "object") {
+                
+                messageEl.innerText = "The Apps Script deployment is outdated for user permissions. Deploy the updated AppsScript-BankDetails-Update.gs, then sign in again.";
+                submitBtn.disabled = false;
+                return;
+            }
+            const hasAssignedPermission = Object.values(result.permissions).some(value => Array.isArray(value) && value.length);
+            if (result.role !== "admin" && !hasAssignedPermission) {
+                
+                messageEl.innerText = "This account has no permissions yet. Sign in with the administrator account and assign access in Settings → User access.";
+                submitBtn.disabled = false;
+                return;
+            }
             localStorage.setItem("loanLoggedIn", "true");
             if (result.authToken) localStorage.setItem("loanSessionToken", result.authToken);
             else localStorage.removeItem("loanSessionToken");
+            localStorage.setItem("loanRole", result.role || "user");
+            localStorage.setItem("loanPermissions", JSON.stringify(result.permissions || {}));
+            try { sessionStorage.clear(); } catch (_) {}
             
             // Settings এর রিকভারি ডেটা যেন মুছে না যায়, তাই আপডেট করা হচ্ছে
             let currentAuth = JSON.parse(localStorage.getItem("loanAuth")) || {};
             currentAuth.username = result.username || enteredUser;
-            currentAuth.password = enteredPass;
+            if (result.recoveryEmail) currentAuth.recoveryEmail = result.recoveryEmail;
+            delete currentAuth.password;
             localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
 
-            messageEl.style.color = "green";
-            messageEl.innerText = "Login Successful! Redirecting...";
+            
+            submitBtn.innerText = "Login successful! Redirecting...";
 
             setTimeout(() => {
                 window.location.href = "Dashboard.html"; 
             }, 800);
         } else {
-            messageEl.style.color = "#e74c3c";
-            messageEl.innerText = result.message || "Invalid username or password!";
+            
+            submitBtn.innerText = result.message || "Invalid username or password!";
             submitBtn.disabled = false;
         }
     } catch (err) {
-        messageEl.style.color = "#e74c3c";
-        messageEl.innerText = "Network error. Please try again.";
+        
+        submitBtn.innerText = err instanceof SyntaxError
+            ? "Apps Script did not return JSON. Check the Web app deployment and access settings."
+            : "Could not reach Apps Script. Set the Web app to Execute as: Me and Who has access: Anyone, then deploy a new version.";
         submitBtn.disabled = false;
         console.error(err);
     }
@@ -77,30 +98,28 @@ function forgotUsername() {
 }
 
 // 🟢 Forgot Password
-function forgotPassword() {
-    let currentAuth = JSON.parse(localStorage.getItem("loanAuth"));
-    
-    if (!currentAuth || !currentAuth.recoveryEmail) {
-        alert("No recovery data found! Please set it up from Settings first.");
+async function forgotPassword() {
+    const currentAuth = JSON.parse(localStorage.getItem("loanAuth") || "null");
+    if (!currentAuth || !currentAuth.username || !currentAuth.recoveryEmail) {
+        alert("No recovery details found. Ask your administrator to reset the password.");
         return;
     }
-
     const email = prompt("Enter your registered recovery email:");
     if (!email) return;
-
-    // সেটিংসে দেওয়া ইমেইলের সাথে মেলাচ্ছে
-    if (email.trim().toLowerCase() === currentAuth.recoveryEmail.toLowerCase()) {
-        const code = prompt("Email matched! Now enter your Secret Recovery Code:");
-        if (code === currentAuth.recoveryCode) {
-            alert(`✅ Verification Successful!\n\nYour Password is: ${currentAuth.password}\n\nPlease login and change it from settings if needed.`);
-        } else {
-            alert("❌ Incorrect Secret Code!");
-        }
-    } else {
-        alert("❌ Incorrect Email Address! This does not match your saved recovery email.");
-    }
+    if (email.trim().toLowerCase() !== currentAuth.recoveryEmail.toLowerCase()) return alert("Incorrect recovery email.");
+    const code = prompt("Enter your Secret Recovery Code:");
+    if (code !== currentAuth.recoveryCode) return alert("Incorrect Secret Code!");
+    const newPassword = prompt("Set a new password (at least 6 characters):");
+    if (!newPassword || newPassword.length < 6) return alert("Password must have at least 6 characters.");
+    try {
+        const response = await fetch(APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify({ action: "reset_password", username: currentAuth.username, recoveryEmail: email.trim(), newPassword }) });
+        const result = await response.json();
+        if (result.status !== "success") return alert(result.message || "Could not reset password.");
+        delete currentAuth.password;
+        localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
+        alert("Password reset successfully. Sign in with the new password.");
+    } catch (_) { alert("Network error. Please try again."); }
 }
-
 function requireLogin() {
     const isLoginPage = window.location.pathname.toLowerCase().includes("login.html");
     if (localStorage.getItem("loanLoggedIn") !== "true" && !isLoginPage) {

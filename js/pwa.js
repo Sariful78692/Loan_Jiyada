@@ -22,6 +22,40 @@
     const createRoute = offlineEntryPaths.has(window.location.pathname) && !new URLSearchParams(window.location.search).has("id");
     const canCreateOffline = createRoute && Boolean(localStorage.getItem("loanSessionToken"));
 
+    function hasUnsavedFormChanges() {
+      return Array.from(document.forms).some(form => form.dataset.pwaDirty === "true");
+    }
+
+    function applyWaitingUpdate(registration, manual = false) {
+      if (!registration?.waiting || updateRequested) return;
+      if (hasUnsavedFormChanges() || window.__loanWriteInProgress) {
+        updateButton.hidden = false;
+        if (manual && typeof showToast === "function") showToast("Save or finish the current form/payment before updating the app.", "warning");
+        return;
+      }
+      updateRequested = true;
+      registration.waiting.postMessage({ type: "SKIP_WAITING" });
+    }
+
+    document.addEventListener("input", event => {
+      const form = event.target.closest?.("form");
+      if (form) form.dataset.pwaDirty = "true";
+    }, true);
+    document.addEventListener("change", event => {
+      const form = event.target.closest?.("form");
+      if (form) form.dataset.pwaDirty = "true";
+    }, true);
+    document.addEventListener("reset", event => {
+      const form = event.target;
+      setTimeout(() => {
+        delete form.dataset.pwaDirty;
+        if (serviceWorkerRegistration) applyWaitingUpdate(serviceWorkerRegistration);
+      }, 0);
+    }, true);
+    window.addEventListener("app-write-complete", () => {
+      if (serviceWorkerRegistration) applyWaitingUpdate(serviceWorkerRegistration);
+    });
+
     const queuePanel = document.createElement("section");
     queuePanel.id = "app-pwa-queue-panel";
     queuePanel.hidden = true;
@@ -272,15 +306,14 @@
     function showUpdate(registration) {
       if (!registration.waiting || !navigator.serviceWorker.controller) return;
       updateButton.hidden = false;
-      updateButton.onclick = () => {
-        updateRequested = true;
-        registration.waiting?.postMessage({ type: "SKIP_WAITING" });
-      };
+      applyWaitingUpdate(registration);
+      updateButton.onclick = () => applyWaitingUpdate(registration, true);
     }
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(registration => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then(registration => {
         serviceWorkerRegistration = registration;
+        registration.update().catch(error => console.warn("PWA update check failed:", error));
         showUpdate(registration);
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;

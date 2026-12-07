@@ -48,8 +48,8 @@ function renderIndusindAccounts() {
       <td>${indusindEscape(account.mobileNumber)}</td>
       <td>${indusindEscape(account.openedOn)}</td>
       <td><div class="indusind-row-actions">
-        <button type="button" class="indusind-icon-button" data-account-action="edit" data-id="${indusindEscape(account.ID)}" title="Edit account" aria-label="Edit account"><i class="fa-solid fa-pen"></i></button>
-        <button type="button" class="indusind-icon-button delete" data-account-action="delete" data-id="${indusindEscape(account.ID)}" title="Delete account" aria-label="Delete account"><i class="fa-solid fa-trash"></i></button>
+        ${!window.hasAppPermission || window.hasAppPermission("indusind", "edit") ? `<button type="button" class="indusind-icon-button" data-account-action="edit" data-id="${indusindEscape(account.ID)}" title="Edit account" aria-label="Edit account"><i class="fa-solid fa-pen"></i></button>` : ""}
+        ${!window.hasAppPermission || window.hasAppPermission("indusind", "delete") ? `<button type="button" class="indusind-icon-button delete" data-account-action="delete" data-id="${indusindEscape(account.ID)}" title="Delete account" aria-label="Delete account"><i class="fa-solid fa-trash"></i></button>` : ""}
       </div></td>
     </tr>`).join("") : '<tr><td colspan="7" class="indusind-empty">No account entries found.</td></tr>';
 

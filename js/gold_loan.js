@@ -309,7 +309,7 @@ async function loadGoldLoanForEdit(id) {
   const loader = document.getElementById("gold-edit-loader");
   loader?.classList.remove("hidden");
   try {
-    const data = await fetchAppData("", true);
+    const data = await fetchAppData("gold_emi_report", true);
     const loan = (data.gold_loans || []).find(item => String(item.ID) === String(id));
     if (!loan) {
       loader?.classList.add("hidden");

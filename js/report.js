@@ -837,13 +837,17 @@ function renderCollectionsTable(data, status) {
         </span>
       `;
     } else {
+      const loanType = String(item["Loan Type"] || "").toLowerCase();
+      const loanModule = loanType.includes("gold") ? "gold" : loanType.includes("group") ? "group" : loanType.includes("personal") ? "personal" : "rd";
+      const canEditCollection = !window.hasAppPermission || window.hasAppPermission(loanModule, "edit");
+      const canDeleteCollection = !window.hasAppPermission || window.hasAppPermission(loanModule, "delete");
       actionHtml = `
-        <button onclick="openEditModal('${item["Collection ID"]}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
+        ${canEditCollection ? `<button onclick="openEditModal('${item["Collection ID"]}')" style="background: #eab308; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-right: 5px;" title="Edit">
           <i class="fa-solid fa-pen-to-square"></i>
-        </button>
-        <button onclick="deleteCollection('${item["Collection ID"]}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Delete">
+        </button>` : ""}
+        ${canDeleteCollection ? `<button onclick="deleteCollection('${item["Collection ID"]}')" style="background: #ef4444; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer;" title="Delete">
           <i class="fa-solid fa-trash"></i>
-        </button>
+        </button>` : ""}
       `;
     }
 
@@ -934,7 +938,7 @@ function renderCustomersTable(data, status) {
 
     const relationVal = cust["Relation With Applicant"] || cust["Relation"] || cust["Relation with Applicant"] || "N/A";
     const isRdLoan = String(cust["Loan Type"] || "").trim().toLowerCase() === "rd loan";
-    const rdCloseButton = isRdLoan && loanSchedule.dueDays === 0 && status !== "Closed"
+    const rdCloseButton = isRdLoan && loanSchedule.dueDays === 0 && status !== "Closed" && (!window.hasAppPermission || window.hasAppPermission("rd", "close"))
       ? `
           <button onclick="closeCustomerLoan('${custId}')" style="background: #dc2626; color: white; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px;" title="Close RD">
             <i class="fa-solid fa-lock"></i> RD Close

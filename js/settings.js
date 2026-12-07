@@ -3,64 +3,62 @@ document.addEventListener("DOMContentLoaded", function () {
         window.location.replace("Login.html");
     }
 
-    let currentAuth = JSON.parse(localStorage.getItem("loanAuth")) || { username: "Admin" };
-    if (!currentAuth.password) currentAuth.password = "123456"; 
+    let currentAuth = JSON.parse(localStorage.getItem("loanAuth")) || { username: "admin" };
     
     document.getElementById("display-current-username").innerText = `Current username: ${currentAuth.username}`;
 
     // Update Username
-    document.getElementById("form-username").addEventListener("submit", function (e) {
+    document.getElementById("form-username").addEventListener("submit", async function (e) {
         e.preventDefault();
         const newUsername = document.getElementById("new-username").value.trim();
         const pass = document.getElementById("auth-password-user").value;
-
-        if (pass === currentAuth.password || pass === "123456") {
-            currentAuth.username = newUsername;
-            localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
-            alert("Username updated successfully!");
-            location.reload();
-        } else {
-            alert("Incorrect current password!");
-        }
+        const response = await postAppData({ action: "change_username", username: currentAuth.username, currentPassword: pass, newUsername });
+        const result = await response.json();
+        if (result.status !== "success") return alert(result.message || "Could not update username.");
+        currentAuth.username = result.username || newUsername;
+        delete currentAuth.password;
+        localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
+        if (result.authToken) localStorage.setItem("loanSessionToken", result.authToken);
+        alert("Username updated successfully!");
+        location.reload();
     });
 
     // Update Password
-    document.getElementById("form-password").addEventListener("submit", function (e) {
+    document.getElementById("form-password").addEventListener("submit", async function (e) {
         e.preventDefault();
         const currentPass = document.getElementById("current-password").value;
         const newPass = document.getElementById("new-password").value;
         const confirmPass = document.getElementById("confirm-password").value;
 
-        if (currentPass !== currentAuth.password && currentPass !== "123456") {
-            alert("Current password is wrong!");
-            return;
-        }
         if (newPass !== confirmPass) {
             alert("New passwords do not match!");
             return;
         }
 
-        currentAuth.password = newPass;
+        const response = await postAppData({ action: "change_password", username: currentAuth.username, currentPassword: currentPass, newPassword: newPass });
+        const result = await response.json();
+        if (result.status !== "success") return alert(result.message || "Could not update password.");
+        delete currentAuth.password;
         localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
         alert("Password updated successfully!");
         document.getElementById("form-password").reset();
     });
 
     // 🟢 Update Recovery Email & Secret Code
-    document.getElementById("form-recovery").addEventListener("submit", function (e) {
+    document.getElementById("form-recovery").addEventListener("submit", async function (e) {
         e.preventDefault();
         const recoveryEmail = document.getElementById("recovery-email").value.trim();
         const recoveryCode = document.getElementById("recovery-code").value.trim();
         const pass = document.getElementById("auth-password-recovery").value;
 
-        if (pass === currentAuth.password || pass === "123456") {
-            currentAuth.recoveryEmail = recoveryEmail;
-            currentAuth.recoveryCode = recoveryCode;
-            localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
-            alert("Recovery Email and Secret Code saved successfully!");
-            document.getElementById("form-recovery").reset();
-        } else {
-            alert("Incorrect current password!");
-        }
+        const response = await postAppData({ action: "change_recovery_email", username: currentAuth.username, currentPassword: pass, recoveryEmail });
+        const result = await response.json();
+        if (result.status !== "success") return alert(result.message || "Could not save recovery email.");
+        currentAuth.recoveryEmail = recoveryEmail;
+        currentAuth.recoveryCode = recoveryCode;
+        delete currentAuth.password;
+        localStorage.setItem("loanAuth", JSON.stringify(currentAuth));
+        alert("Recovery email and local verification code saved.");
+        document.getElementById("form-recovery").reset();
     });
 });

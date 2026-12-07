@@ -1,12 +1,29 @@
 // ---------------- Common Setup (সব পেজে চলবে) ---------------- //
 
 // আপনার Google Apps Script এর আসল /exec URL — echo/temporary URL কখনো এখানে বসাবেন না
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyFoDXz_UuhDdi2bzCCoxvBtzpd341ah6UgAXnmzvcT4kospuLFQahYKc563BXiM63jhg/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby6qyDOTjy4P-nRgRGqejXtXhApv9_Y_HEgIVDQGSRy0u5annZgas5eTvYsLeU7auqF5Q/exec";
 const APPS_SCRIPT_READ_URLS = [
-  APPS_SCRIPT_URL,
-  "https://script.google.com/macros/s/AKfycbya3O_mtwT630kTZEugyV_fafyTqTZXQwnyXRIaJPC9PZrbno7OoCZUItHQ8Uf8hhmeXw/exec",
-  "https://script.google.com/macros/s/AKfycbzqnwSEhe1TmzVkUWxEl7B1Q1GrEzMsqKZNhsUdoagkG24I5KBzw5aExhJcXe_662nNWw/exec"
+  APPS_SCRIPT_URL
 ];
+
+function appAuthQuery_() {
+  return `authToken=${encodeURIComponent(localStorage.getItem("loanSessionToken") || "")}`;
+}
+
+function hasAppPermission(module, action) {
+  if (localStorage.getItem("loanRole") === "admin") return true;
+  try {
+    const permissions = JSON.parse(localStorage.getItem("loanPermissions") || "{}");
+    const assigned = Array.isArray(permissions[module]) ? permissions[module] : [];
+    return action === "view" ? assigned.some(value => value !== "create" && value !== "view") : assigned.includes(action);
+  } catch (_) { return false; }
+}
+window.hasAppPermission = hasAppPermission;
+
+function appLoanModule_(value) {
+  const type = String(value || "").toLowerCase();
+  return type.includes("gold") ? "gold" : type.includes("group") ? "group" : type.includes("personal") ? "personal" : type.includes("indusind") ? "indusind" : "rd";
+}
 
 const APP_DATA_CACHE_KEY = "loanAppDataCache_v1";
 const APP_DATA_CACHE_MAX_AGE_MS = 60000;
@@ -16,12 +33,21 @@ const OFFLINE_QUEUE_DB_VERSION = 2;
 let offlineQueueDbPromise = null;
 let offlineQueueSyncPromise = null;
 let currentOfflineFormDraftId = "";
+let appWriteInProgressCount = 0;
 
-async function fetchAppData(view = "", forceRefresh = false) {
+async function fetchAppData(view = "", forceRefresh = false, loanType = "") {
+  const readPermissions = {
+    rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"],
+    customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_application_no: ["gold", "create"],
+    indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"]
+  };
+  const requested = view === "loan_customers" ? [appLoanModule_(loanType), "view"] : (readPermissions[view] || (view === "app_settings" ? null : ["dashboard", "view"]));
+  if (requested && !hasAppPermission(requested[0], requested[1])) throw new Error("Your account does not have permission to view this information.");
   if (!navigator.onLine) {
     throw new Error("You are offline. Reconnect to load current customer and loan information.");
   }
-  const cacheKey = view ? `${APP_DATA_CACHE_KEY}_${view}` : APP_DATA_CACHE_KEY;
+  const requestKey = `${view}|${loanType}`;
+  const cacheKey = view ? `${APP_DATA_CACHE_KEY}_${view}_${loanType}` : APP_DATA_CACHE_KEY;
   try {
     if (forceRefresh) throw new Error("Fresh data requested");
     const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
@@ -44,22 +70,22 @@ async function fetchAppData(view = "", forceRefresh = false) {
     }
   }
 
-  if (!forceRefresh && appDataRequests.has(view)) return appDataRequests.get(view);
-  const request = fetchFreshAppData(view, cacheKey, forceRefresh);
-  if (!forceRefresh) appDataRequests.set(view, request);
+  if (!forceRefresh && appDataRequests.has(requestKey)) return appDataRequests.get(requestKey);
+  const request = fetchFreshAppData(view, cacheKey, forceRefresh, loanType);
+  if (!forceRefresh) appDataRequests.set(requestKey, request);
   try {
     return await request;
   } finally {
-    if (!forceRefresh) appDataRequests.delete(view);
+    if (!forceRefresh) appDataRequests.delete(requestKey);
   }
 }
 
-async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, forceRefresh = false) {
+async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, forceRefresh = false, loanType = "") {
   let lastError = null;
   for (let urlIndex = 0; urlIndex < APPS_SCRIPT_READ_URLS.length; urlIndex++) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const query = `${view ? `view=${encodeURIComponent(view)}&` : ""}${forceRefresh ? "refresh=1&" : ""}`;
+        const query = `${view ? `view=${encodeURIComponent(view)}&` : ""}${loanType ? `loanType=${encodeURIComponent(loanType)}&` : ""}${forceRefresh ? "refresh=1&" : ""}${appAuthQuery_()}&`;
         const separator = APPS_SCRIPT_READ_URLS[urlIndex].includes("?") ? "&" : "?";
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 30000);
@@ -81,6 +107,7 @@ async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, force
         } catch (_) {
           throw new Error("Apps Script returned a non-JSON response.");
         }
+        if (data && data.status === "error") throw new Error(data.message || "The server rejected this request.");
         try {
           sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data }));
         } catch (cacheError) {
@@ -118,14 +145,9 @@ function projectAppDataView(data, view) {
 
 function invalidateAppDataCache() {
   try {
-    sessionStorage.removeItem(APP_DATA_CACHE_KEY);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_customer_report`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_rd_customer_details`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_collection_report`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_gold_emi_report`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_personal_loan_entries`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_indusind_accounts`);
-    sessionStorage.removeItem(`${APP_DATA_CACHE_KEY}_app_settings`);
+    Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index))
+      .filter(key => key && key.startsWith(APP_DATA_CACHE_KEY))
+      .forEach(key => sessionStorage.removeItem(key));
   } catch (_) {
     // Continue with the API write even when browser storage is unavailable.
   }
@@ -137,6 +159,8 @@ async function postAppData(payload) {
   delete operation.authToken;
   if (!navigator.onLine) return queueOfflineCreate_(operation);
 
+  appWriteInProgressCount++;
+  window.__loanWriteInProgress = true;
   try {
     const authToken = localStorage.getItem("loanSessionToken");
     const response = await fetch(APPS_SCRIPT_URL, {
@@ -152,6 +176,10 @@ async function postAppData(payload) {
   } catch (error) {
     if (isAllowedOfflineCreate_(operation)) return queueOfflineCreate_(operation);
     throw error;
+  } finally {
+    appWriteInProgressCount = Math.max(0, appWriteInProgressCount - 1);
+    window.__loanWriteInProgress = appWriteInProgressCount > 0;
+    window.dispatchEvent(new Event("app-write-complete"));
   }
 }
 
@@ -682,6 +710,7 @@ document.addEventListener("DOMContentLoaded", function () {
   addPersonalLoanMenu();
   setGroupPageContext();
   loadCustomLoanTypes();
+  applyAppPermissionUi_();
   syncPrintLogoSettings();
 
   // সাইডবার সাবমেনু খোলা/বন্ধ
@@ -841,6 +870,69 @@ function requireLogin() {
   }
 }
 
+function applyAppPermissionUi_() {
+  if (localStorage.getItem("loanLoggedIn") !== "true") return;
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  let route = null;
+  if (path.endsWith("dashboard.html")) route = ["dashboard", "view"];
+  else if (path.endsWith("customerentry.html")) route = params.get("mode") === "group" ? ["group", "create"] : ["rd", "create"];
+  else if (path.endsWith("customerdetails.html")) route = [appLoanModule_(params.get("loan") || "RD Loan"), "view"];
+  else if (path.endsWith("customeredit.html")) {
+    let editModule = "rd";
+    try { editModule = appLoanModule_(JSON.parse(sessionStorage.getItem("editCustomerData") || "{}")["Loan Type"] || (sessionStorage.getItem("editCustomerSheet") === "Group_Customers" ? "Group Loan" : "RD Loan")); } catch (_) {}
+    route = sessionStorage.getItem("reopenCustomerLoan") === "true" ? [editModule, "reopen"] : [editModule, "edit"];
+  }
+  else if (path.endsWith("groupdetails.html")) route = ["group", "view"];
+  else if (path.endsWith("goldloanentry.html")) route = params.has("edit") ? ["gold", "edit"] : ["gold", "create"];
+  else if (path.endsWith("goldloandetails.html") || path.endsWith("goldloanemi.html")) route = ["gold", "view"];
+  else if (path.endsWith("personalloanentry.html")) route = params.has("edit") ? ["personal", "edit"] : ["personal", "create"];
+  else if (path.endsWith("personalloandetails.html") || path.endsWith("personalloanpayments.html")) route = ["personal", "view"];
+  else if (path.endsWith("indusindaccountentry.html")) route = params.has("id") ? ["indusind", "edit"] : ["indusind", "create"];
+  else if (path.endsWith("indusindaccountdetails.html")) route = ["indusind", "view"];
+  else if (path.endsWith("goldloanreport.html")) route = ["gold", "view"];
+  else if (path.endsWith("personalloanreport.html")) route = ["personal", "view"];
+  else if (path.endsWith("collectionreport.html") || path.endsWith("customerreport.html") || path.endsWith("report.html")) route = ["reports", "view"];
+  if (route && !hasAppPermission(route[0], route[1])) {
+    const fallbacks = [
+      [["rd", "view"], "CustomerDetails.html?loan=RD%20Loan"],
+      [["group", "view"], "GroupDetails.html"],
+      [["gold", "view"], "GoldLoanDetails.html"],
+      [["personal", "view"], "PersonalLoanDetails.html"],
+      [["indusind", "view"], "IndusindAccountDetails.html"],
+      [["reports", "view"], "CollectionReport.html"],
+      [["rd", "create"], "CustomerEntry.html"],
+      [["group", "create"], "CustomerEntry.html?mode=group"],
+      [["gold", "create"], "GoldLoanEntry.html"],
+      [["personal", "create"], "PersonalLoanEntry.html"],
+      [["indusind", "create"], "IndusindAccountEntry.html"]
+    ];
+    const next = fallbacks.find(item => hasAppPermission(item[0][0], item[0][1]));
+    window.location.replace(next ? next[1] : "Login.html?permission=denied");
+    return;
+  }
+  document.querySelectorAll(".sidebar a[href]").forEach(link => {
+    const href = link.getAttribute("href") || "";
+    const target = href.toLowerCase();
+    let needed = null;
+    if (target.startsWith("dashboard.html")) needed = ["dashboard", "view"];
+    else if (target.startsWith("customerentry.html")) needed = target.includes("mode=group") ? ["group", "create"] : ["rd", "create"];
+    else if (target.startsWith("customerdetails.html")) needed = [appLoanModule_(new URL(link.href).searchParams.get("loan") || "RD Loan"), "view"];
+    else if (target.startsWith("groupdetails.html")) needed = ["group", "view"];
+    else if (target.startsWith("goldloan")) needed = ["gold", target.includes("entry") ? "create" : "view"];
+    else if (target.startsWith("personalloan")) needed = ["personal", target.includes("entry") ? "create" : "view"];
+    else if (target.startsWith("indusindaccount")) needed = ["indusind", target.includes("entry") ? "create" : "view"];
+    else if (target.startsWith("goldloanreport.html")) needed = ["gold", "view"];
+    else if (target.startsWith("personalloanreport.html")) needed = ["personal", "view"];
+    else if (/report\.html/i.test(target)) needed = ["reports", "view"];
+    else if (target.startsWith("settings.html")) needed = ["settings", "view"];
+    if (needed && !hasAppPermission(needed[0], needed[1])) link.closest("li")?.remove();
+  });
+  if (path.endsWith("settings.html") && !hasAppPermission("settings", "manage")) {
+    document.querySelectorAll(".indusind-logo-settings").forEach(card => { card.hidden = true; });
+  }
+}
+
 function addAccountMenu() {
   const sidebar = document.querySelector(".sidebar");
   if (!sidebar || sidebar.querySelector(".sidebar-account")) return;
@@ -867,6 +959,9 @@ function addAccountMenu() {
   document.getElementById("logout-button").addEventListener("click", function () {
     localStorage.removeItem("loanLoggedIn");
     localStorage.removeItem("loanSessionToken");
+    localStorage.removeItem("loanRole");
+    localStorage.removeItem("loanPermissions");
+    try { sessionStorage.clear(); } catch (_) {}
     window.location.replace("Login.html");
   });
 }
