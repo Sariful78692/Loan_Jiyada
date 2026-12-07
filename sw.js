@@ -1,6 +1,6 @@
 /* Loan Management PWA service worker.
    Only application assets are cached. Pages and all API responses stay network-only. */
-const STATIC_CACHE = "loan-manager-static-v1";
+const STATIC_CACHE = "loan-manager-static-v2";
 const APP_SHELL = [
   "/offline.html",
   "/manifest.webmanifest",

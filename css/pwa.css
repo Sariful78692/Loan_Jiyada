@@ -37,3 +37,24 @@
   #app-pwa-bar button { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { #app-pwa-bar *, #app-pwa-ios-help * { scroll-behavior: auto !important; transition: none !important; } }
+
+.sidebar[hidden] { display: none !important; }
+#pwa-menu-toggle { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 10800; display: grid; width: 46px; height: 46px; place-items: center; border: 1px solid rgba(255,255,255,.18); border-radius: 13px; background: #0f172a; color: #fff; box-shadow: 0 5px 18px rgba(15,23,42,.22); font-size: 19px; cursor: pointer; }
+#pwa-menu-backdrop { position: fixed; inset: 0; z-index: 10890; background: rgba(2,6,23,.52); opacity: 1; transition: opacity .24s ease; }
+#pwa-menu-backdrop[hidden] { display: none; }
+#pwa-side-menu { position: fixed; inset: 0 auto 0 0; z-index: 10900; display: flex; flex-direction: column; width: min(320px, 86vw); height: 100vh; height: 100dvh; padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; transform: translateX(-105%); visibility: hidden; background: linear-gradient(180deg,#0f172a 0%,#111827 100%); color: #e2e8f0; box-shadow: 12px 0 38px rgba(2,6,23,.24); transition: transform .26s ease, visibility .26s ease; }
+#pwa-side-menu.is-open { transform: translateX(0); visibility: visible; }
+.pwa-drawer-header { display: flex; align-items: center; justify-content: space-between; min-height: 54px; margin-bottom: 14px; padding: 0 4px 12px; border-bottom: 1px solid rgba(255,255,255,.12); color: #fff; font-size: 18px; font-weight: 800; }
+.pwa-drawer-close { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font-size: 19px; }
+#pwa-side-menu > nav { flex: 1; }
+#pwa-side-menu .pwa-drawer-nav { display: block !important; max-height: none !important; padding: 0 !important; overflow: visible !important; }
+#pwa-side-menu .nav-link { min-height: 46px; padding: 12px 13px; }
+#pwa-side-menu .submenu { transition: max-height .25s ease, opacity .2s ease, margin .2s ease; }
+#pwa-side-menu .nav-item.open > .submenu { max-height: 420px; }
+#pwa-side-menu .sidebar-account { display: block !important; margin-top: 18px; }
+body.pwa-menu-open { overflow: hidden; }
+#app-pwa-bar { z-index: 10700; }
+
+@media (prefers-reduced-motion: reduce) {
+  #pwa-side-menu, #pwa-menu-backdrop { transition: none; }
+}

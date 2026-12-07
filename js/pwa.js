@@ -6,6 +6,7 @@
   let installPrompt = null;
   let serviceWorkerRegistration = null;
   let updateRequested = false;
+  let pwaMenu = null;
 
   const bar = document.createElement("aside");
   bar.id = "app-pwa-bar";
@@ -16,6 +17,94 @@
     const installButton = bar.querySelector("[data-pwa-install]");
     const updateButton = bar.querySelector("[data-pwa-update]");
     const status = bar.querySelector("#app-pwa-status");
+
+    function setupStandaloneMenu() {
+      if (!isStandalone() || pwaMenu) return;
+      const sourceSidebar = document.querySelector(".sidebar");
+      const sourceNav = sourceSidebar?.querySelector(".nav-menu");
+      if (!sourceSidebar || !sourceNav) return;
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.id = "pwa-menu-toggle";
+      toggle.setAttribute("aria-label", "Open navigation menu");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-controls", "pwa-side-menu");
+      toggle.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+
+      const backdrop = document.createElement("div");
+      backdrop.id = "pwa-menu-backdrop";
+      backdrop.hidden = true;
+
+      const drawer = document.createElement("aside");
+      drawer.id = "pwa-side-menu";
+      drawer.setAttribute("aria-label", "Main navigation");
+      drawer.setAttribute("aria-hidden", "true");
+      drawer.innerHTML = '<div class="pwa-drawer-header"><span>Loan Management</span><button type="button" class="pwa-drawer-close" aria-label="Close navigation menu"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div><nav aria-label="App pages"></nav>';
+      const nav = sourceNav.cloneNode(true);
+      nav.removeAttribute("id");
+      nav.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+      nav.classList.add("pwa-drawer-nav");
+      drawer.querySelector("nav").appendChild(nav);
+
+      const sourceAccount = sourceSidebar.querySelector(".sidebar-account");
+      if (sourceAccount) {
+        const account = sourceAccount.cloneNode(true);
+        account.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+        const logout = account.querySelector(".logout");
+        logout?.addEventListener("click", () => {
+          localStorage.removeItem("loanLoggedIn");
+          window.location.replace("Login.html");
+        });
+        drawer.appendChild(account);
+      }
+
+      function closeMenu(returnFocus = false) {
+        drawer.classList.remove("is-open");
+        backdrop.hidden = true;
+        drawer.setAttribute("aria-hidden", "true");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", "Open navigation menu");
+        toggle.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        document.body.classList.remove("pwa-menu-open");
+        if (returnFocus) toggle.focus();
+      }
+
+      function openMenu() {
+        drawer.classList.add("is-open");
+        backdrop.hidden = false;
+        drawer.setAttribute("aria-hidden", "false");
+        toggle.setAttribute("aria-expanded", "true");
+        toggle.setAttribute("aria-label", "Close navigation menu");
+        toggle.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        document.body.classList.add("pwa-menu-open");
+        drawer.querySelector(".pwa-drawer-close").focus();
+      }
+
+      toggle.addEventListener("click", () => drawer.classList.contains("is-open") ? closeMenu() : openMenu());
+      drawer.querySelector(".pwa-drawer-close").addEventListener("click", () => closeMenu(true));
+      backdrop.addEventListener("click", () => closeMenu(true));
+      drawer.querySelectorAll(".submenu-toggle").forEach(link => link.addEventListener("click", event => {
+        event.preventDefault();
+        const item = link.closest(".nav-item");
+        const willOpen = !item.classList.contains("open");
+        nav.querySelectorAll(".nav-item.has-submenu.open").forEach(openItem => openItem.classList.remove("open"));
+        item.classList.toggle("open", willOpen);
+        link.setAttribute("aria-expanded", String(willOpen));
+      }));
+      drawer.querySelectorAll("a").forEach(link => {
+        if (!link.classList.contains("submenu-toggle")) link.addEventListener("click", () => closeMenu());
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && drawer.classList.contains("is-open")) closeMenu(true);
+      });
+
+      document.body.append(toggle, backdrop, drawer);
+      sourceSidebar.hidden = true;
+      pwaMenu = drawer;
+    }
+
+    setupStandaloneMenu();
 
     function updateConnectionStatus() {
       const online = navigator.onLine;
