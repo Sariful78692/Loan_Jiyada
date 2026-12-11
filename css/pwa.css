@@ -55,12 +55,10 @@
   #app-pwa-bar button { padding-inline: 10px; }
   #app-pwa-queue-panel { right: 10px; bottom: 76px; left: 10px; width: auto; max-height: 66vh; }
 }
-/* In the standalone mobile drawer, keep account actions immediately after the menu. */
-@media (max-width: 768px) {
-  #pwa-side-menu > nav { flex: 0 0 auto; }
-  #pwa-side-menu > .sidebar-account { flex: 0 0 auto; margin: 8px 0 0 !important; }
-  #pwa-side-menu .account-actions { display: flex !important; }
-}
+/* In the standalone PWA drawer, keep account actions directly after the last menu item at every width. */
+#pwa-side-menu > nav { flex: 0 0 auto; }
+#pwa-side-menu > .sidebar-account { flex: 0 0 auto; margin: 8px 0 0 !important; }
+#pwa-side-menu .account-actions { display: flex !important; }
 @media (prefers-reduced-motion: reduce) { #app-pwa-bar *, #app-pwa-ios-help * { scroll-behavior: auto !important; transition: none !important; } }
 
 .sidebar[hidden] { display: none !important; }
