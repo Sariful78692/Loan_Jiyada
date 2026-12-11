@@ -16,10 +16,11 @@
   box-shadow: 0 10px 34px rgba(15,23,42,.18);
   backdrop-filter: blur(12px);
 }
-#app-pwa-status { display: inline-flex; align-items: center; gap: 7px; padding: 0 8px; color: #334155; font: 600 12px/1.2 system-ui,sans-serif; }
-#app-pwa-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px #dcfce7; }
-#app-pwa-status.is-offline::before { background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
+.sidebar-connection-status { display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; color: #334155; font: 600 12px/1.2 system-ui,sans-serif; }
+.sidebar-connection-status::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px #dcfce7; }
+.sidebar-connection-status.is-offline::before { background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
 #app-pwa-bar button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 9px; background: #2563eb; color: #fff; font: 700 12px/1.2 system-ui,sans-serif; cursor: pointer; }
+#app-pwa-bar [data-pwa-install] { display: none !important; }
 #app-pwa-bar button[data-pwa-update] { background: #0f766e; }
 #app-pwa-bar button[data-pwa-queue] { background: #475569; }
 #app-pwa-bar button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
@@ -51,9 +52,14 @@
 .pwa-queue-actions button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 480px) {
   #app-pwa-bar { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; justify-content: space-between; max-width: none; }
-  #app-pwa-status { padding-left: 4px; }
   #app-pwa-bar button { padding-inline: 10px; }
   #app-pwa-queue-panel { right: 10px; bottom: 76px; left: 10px; width: auto; max-height: 66vh; }
+}
+/* In the standalone mobile drawer, keep account actions immediately after the menu. */
+@media (max-width: 768px) {
+  #pwa-side-menu > nav { flex: 0 0 auto; }
+  #pwa-side-menu > .sidebar-account { flex: 0 0 auto; margin: 8px 0 0 !important; }
+  #pwa-side-menu .account-actions { display: flex !important; }
 }
 @media (prefers-reduced-motion: reduce) { #app-pwa-bar *, #app-pwa-ios-help * { scroll-behavior: auto !important; transition: none !important; } }
 

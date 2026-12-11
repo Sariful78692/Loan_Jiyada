@@ -10,14 +10,13 @@
 
   const bar = document.createElement("aside");
   bar.id = "app-pwa-bar";
-  bar.setAttribute("aria-label", "App connection and installation controls");
-  bar.innerHTML = '<span id="app-pwa-status" role="status" aria-live="polite"></span><button type="button" data-pwa-queue hidden>Offline queue</button><button type="button" data-pwa-install hidden>Install app</button><button type="button" data-pwa-update hidden>Update app</button>';
+  bar.setAttribute("aria-label", "App installation and update controls");
+  bar.innerHTML = '<button type="button" data-pwa-queue hidden>Offline queue</button><button type="button" data-pwa-install hidden>Install app</button><button type="button" data-pwa-update hidden>Update app</button>';
   document.addEventListener("DOMContentLoaded", () => {
     if (!document.getElementById("app-pwa-bar")) document.body.appendChild(bar);
     const installButton = bar.querySelector("[data-pwa-install]");
     const updateButton = bar.querySelector("[data-pwa-update]");
     const queueButton = bar.querySelector("[data-pwa-queue]");
-    const status = bar.querySelector("#app-pwa-status");
     const offlineEntryPaths = new Set(["/CustomerEntry.html", "/GoldLoanEntry.html", "/PersonalLoanEntry.html", "/IndusindAccountEntry.html"]);
     const createRoute = offlineEntryPaths.has(window.location.pathname) && !new URLSearchParams(window.location.search).has("id");
     const canCreateOffline = createRoute && Boolean(localStorage.getItem("loanSessionToken"));
@@ -239,8 +238,18 @@
 
     function updateConnectionStatus() {
       const online = navigator.onLine;
-      status.textContent = online ? "Online" : "Offline";
-      status.classList.toggle("is-offline", !online);
+      document.querySelectorAll(".sidebar-account").forEach(account => {
+        let status = account.querySelector(".sidebar-connection-status");
+        if (!status) {
+          status = document.createElement("div");
+          status.className = "sidebar-connection-status";
+          status.setAttribute("role", "status");
+          status.setAttribute("aria-live", "polite");
+          account.insertBefore(status, account.firstChild);
+        }
+        status.textContent = online ? "Online" : "Offline";
+        status.classList.toggle("is-offline", !online);
+      });
       document.documentElement.classList.toggle("app-is-offline", !online);
       if (!online && !document.getElementById("app-offline-notice")) {
         const notice = document.createElement("div");
