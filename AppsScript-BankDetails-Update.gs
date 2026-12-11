@@ -51,6 +51,9 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.view === "customer_report") {
     return doGetCustomerReportData();
   }
+  if (requestedView === "dashboard") {
+    return doGetDashboardSummary_(readContext);
+  }
   // 🟢 CACHE: প্রথমে ক্যাশে ডেটা আছে কিনা চেক করুন
   var cache = CacheService.getScriptCache();
   var cached = getChunkedCacheText_(cache, "dashboard_data_v2");
@@ -204,6 +207,32 @@ function doGet(e) {
   return jsonResponse(filterDashboardDataForPermissions_(JSON.parse(finalOutput), readContext));
 }
 
+// Dashboard-only reads skip closed collections and Gold EMI history, which the
+// dashboard never uses. Keep this cache separate from the full page data cache.
+function doGetDashboardSummary_(readContext) {
+  var cache = CacheService.getScriptCache();
+  var cached = getChunkedCacheText_(cache, "dashboard_summary_v1");
+  if (cached !== null) {
+    return jsonResponse(filterDashboardDataForPermissions_(JSON.parse(cached), readContext));
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var timezone = Session.getScriptTimeZone();
+  var customers = readReportSheet_(ss.getSheets()[0], timezone);
+  var archived = ss.getSheetByName("Archived_Customers");
+  if (archived) customers = customers.concat(readReportSheet_(archived, timezone));
+  var data = {
+    customers: customers,
+    group_customers: readReportSheet_(ss.getSheetByName("Group_Customers"), timezone),
+    collections: readReportCollections_(ss, timezone, false),
+    gold_loans: readReportSheet_(getOrCreateGoldSheet(ss), timezone),
+    closed_collections: [],
+    gold_emi_payments: []
+  };
+  try { putChunkedCacheText_(cache, "dashboard_summary_v1", JSON.stringify(data), 180); } catch (cacheError) {}
+  return jsonResponse(filterDashboardDataForPermissions_(data, readContext));
+}
+
 function getChunkedCacheText_(cache, cacheKey) {
   var manifest = null;
   try { manifest = JSON.parse(cache.get(cacheKey) || "null"); } catch (manifestError) {}
@@ -231,7 +260,13 @@ function putChunkedCacheText_(cache, cacheKey, output, ttlSeconds) {
 
 function clearDashboardCache() {
   try {
-    CacheService.getScriptCache().removeAll(["dashboard_data_v2", "rd_customer_details_v1", "collection_report_v1", "gold_emi_report_v1", "customer_report_v1"]);
+    var cache = CacheService.getScriptCache();
+    var keys = ["dashboard_data_v2", "rd_customer_details_v1", "collection_report_v1", "gold_emi_report_v1", "customer_report_v1", "dashboard_summary_v1"];
+    var summaryManifest = JSON.parse(cache.get("dashboard_summary_v1") || "null");
+    if (summaryManifest && summaryManifest.chunkCount) {
+      for (var part = 0; part < summaryManifest.chunkCount; part++) keys.push("dashboard_summary_v1_part_" + part);
+    }
+    cache.removeAll(keys);
   } catch (e) {
     // ইগনোর করা নিরাপদ
   }
@@ -2042,7 +2077,7 @@ function hasAppPermission_(context, module, action) {
 }
 
 function permissionForView_(view) {
-  var views = { rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"], customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_application_no: ["gold", "create"], indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"], app_settings: ["settings", "view"] };
+  var views = { dashboard: ["dashboard", "view"], rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"], customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_application_no: ["gold", "create"], indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"], app_settings: ["settings", "view"] };
   var permission = views[view];
   return permission ? { module: permission[0], action: permission[1] } : null;
 }

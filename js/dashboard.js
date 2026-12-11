@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
 async function loadDashboardData() {
   try {
-    const data = await fetchAppData();
+    const data = await fetchAppData("dashboard");
 
     console.log("Dashboard Data Loaded Successfully:", data);
 

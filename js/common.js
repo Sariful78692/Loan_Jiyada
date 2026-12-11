@@ -1,7 +1,7 @@
 // ---------------- Common Setup (সব পেজে চলবে) ---------------- //
 
 // আপনার Google Apps Script এর আসল /exec URL — echo/temporary URL কখনো এখানে বসাবেন না
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby76A98DkXozYPWwzN-43_0PGQUOSNAuXS6joHBekRkx_VOYUF2oIaMLgvPlI5SuxxJMw/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxGFkOOUabezWh_lZyDXsFDTw7Sr3UO40AvwuoBsDf3ttMX_bymnad6oplPvghOYIzLoA/exec";
 const APPS_SCRIPT_READ_URLS = [
   APPS_SCRIPT_URL
 ];
