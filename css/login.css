@@ -42,6 +42,7 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:
 .text-center { text-align: center; }
 .auth-card h2 { color: #1a1a24; font-size: 32px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px; }
 .auth-card .subtitle { color: #6e6e80; font-size: 14px; margin-bottom: 35px; }
+.auth-card #session-expired-notice { margin: -18px 0 20px; padding: 10px 12px; border: 1px solid #f3c66d; border-radius: 8px; background: #fff8e8; color: #704b00; font-size: 13px; line-height: 1.45; }
 
 /* Form Spacing */
 .auth-card form { display: flex; flex-direction: column; gap: 15px; }

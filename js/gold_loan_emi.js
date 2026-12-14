@@ -5,6 +5,7 @@ let goldDailyAmountManuallyEdited = false;
 let goldDailyEarliestDate = "";
 let lastGoldReceipt = null;
 let goldEmiCurrentPage = 1;
+let goldCurrentFineSetting = 0;
 
 const goldEmiMoney = value => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const goldEmiEscape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -35,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("gold-emi-form").addEventListener("submit", submitGoldEmiPayment);
   document.getElementById("gold-emi-print").addEventListener("click", printLastGoldReceipt);
+  document.getElementById("gold-emi-whatsapp").addEventListener("click", openGoldPaymentWhatsApp);
   ["gold-emi-close", "gold-emi-cancel"].forEach(id => document.getElementById(id).addEventListener("click", closeGoldEmiPayment));
   document.getElementById("gold-emi-payment-date").addEventListener("change", updateGoldEmiFineField);
   document.getElementById("gold-emi-fine").addEventListener("input", updateGoldEmiSummary);
@@ -49,6 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateGoldDailyCollectionSummary();
   });
   document.getElementById("gold-daily-principal").addEventListener("input", updateGoldDailyCollectionSummary);
+  document.getElementById("gold-legacy-fine-optin").addEventListener("change", updateGoldDailyCollectionSummary);
 });
 
 async function fetchGoldEmiData() {
@@ -58,6 +61,15 @@ async function fetchGoldEmiData() {
     const data = await fetchAppData("gold_emi_report");
     goldEmiLoans = data.gold_loans || [];
     goldEmiPayments = normalizeGoldEmiPayments(data.gold_emi_payments || [], data.collections || []);
+    goldCurrentFineSetting = Math.max(0, Number(data.gold_over30_day_fine_rate) || 0);
+    if (!(goldCurrentFineSetting > 0)) {
+      try {
+        const settings = await fetchAppData("app_settings", true);
+        goldCurrentFineSetting = Math.max(0, Number(settings.over30DayFineRate) || 0);
+      } catch (settingsError) {
+        console.warn("Could not load the current over-30 fine rate.", settingsError);
+      }
+    }
     renderGoldEmiLoans();
   } catch (error) {
     console.error(error);
@@ -178,7 +190,7 @@ function renderGoldEmiLoans() {
     const action = window.hasAppPermission && !window.hasAppPermission("gold", "collect") ? '<span class="gold-status">Collection unavailable</span>' : isDailyInterest
       ? Number(loan["Outstanding Principal"] ?? loan["Loan Amount Requested"] ?? 0) <= 0
         ? '<span class="gold-status">Close Loan</span>'
-        : `<button type="button" class="gold-action gold-pay" data-loan-id="${goldEmiEscape(loan.ID)}" title="Collect interest for ${dailyInterestDaysDue} unpaid days"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Collect</button>`
+        : `<button type="button" class="gold-action gold-pay" data-loan-id="${goldEmiEscape(loan.ID)}" title="Collect interest for ${dailyInterestDaysDue} unpaid days"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Collect</button>${dailyInterestDaysDue > 30 ? goldOverdueWhatsAppLink(loan, dailyInterestDaysDue) : ""}`
       : paid >= tenure
       ? '<span class="gold-status">Close Loan</span>'
       : hasGoldEmiPaidThisMonth(loan.ID)
@@ -210,12 +222,15 @@ function updateGoldEmiPagination(total, pageSize, pageCount) {
 function openGoldEmiPayment() {
   lastGoldReceipt = null;
   document.getElementById("gold-emi-print").classList.add("hidden");
+  document.getElementById("gold-emi-whatsapp").classList.add("hidden");
   const isDailyInterest = String(currentGoldEmiLoan["Repayment Method"] || "").trim().toLowerCase() === "daily interest";
   const dailyInterestPaidToday = isDailyInterest && hasGoldDailyInterestPaymentOnDate(currentGoldEmiLoan.ID, dateToIso(new Date()));
   document.getElementById("gold-emi-form").classList.toggle("gold-compact-modal", isDailyInterest);
   document.getElementById("gold-emi-form").classList.toggle("gold-daily-modal", isDailyInterest);
   document.getElementById("gold-daily-collection-fields").classList.toggle("hidden", !isDailyInterest);
   document.getElementById("gold-daily-due-interest-wrap").classList.toggle("hidden", !isDailyInterest);
+  document.getElementById("gold-daily-fine-interest-wrap").classList.add("hidden");
+  document.getElementById("gold-legacy-fine-optin").checked = false;
   document.getElementById("gold-daily-tenure-interest-wrap").classList.toggle("hidden", !isDailyInterest);
   document.querySelector("#gold-emi-modal-title").textContent = isDailyInterest ? (currentGoldEmiLoan["Borrower Name"] || "Customer") : "Collect EMI";
   const submitButton = document.getElementById("gold-emi-submit");
@@ -245,6 +260,14 @@ function openGoldEmiPayment() {
     document.getElementById("gold-daily-to").max = todayIso;
     document.getElementById("gold-daily-amount").value = "";
     document.getElementById("gold-daily-principal").value = "0";
+    const savedFineRate = Math.max(0, Number(currentGoldEmiLoan["Over 30 Day Fine Rate (%)"]) || 0);
+    const legacyOptIn = document.getElementById("gold-legacy-fine-optin-wrap");
+    legacyOptIn.classList.toggle("hidden", savedFineRate > 0);
+    const legacyFineCheckbox = document.getElementById("gold-legacy-fine-optin");
+    legacyFineCheckbox.disabled = !(goldCurrentFineSetting > 0);
+    document.getElementById("gold-legacy-fine-rate").textContent = goldCurrentFineSetting > 0
+      ? `${goldCurrentFineSetting}% / month`
+      : "Rate unavailable — deploy the latest Apps Script";
     goldDailyAmountManuallyEdited = false;
     document.getElementById("gold-emi-modal").classList.remove("hidden");
     updateGoldDailyCollectionSummary();
@@ -389,6 +412,8 @@ function updateGoldDailyCollectionSummary() {
     const daysCount = document.getElementById("gold-daily-days-count");
     daysCount.classList.remove("gold-days-selected");
     daysCount.textContent = "Select a valid date range to see the number of days.";
+    document.getElementById("gold-daily-fine-interest-wrap").classList.add("hidden");
+    document.getElementById("gold-over30-alert").classList.add("hidden");
     document.getElementById("gold-daily-summary").textContent = "Select a valid date range.";
     return;
   }
@@ -396,8 +421,14 @@ function updateGoldDailyCollectionSummary() {
   const daysCount = document.getElementById("gold-daily-days-count");
   daysCount.classList.add("gold-days-selected");
   daysCount.textContent = `${days} day${days === 1 ? "" : "s"} selected`;
-  const dailyInterest = Math.round((principal * monthlyRate / 100 / 30) * 100) / 100;
-  const interestDue = Math.round((principal * monthlyRate / 100 * days / 30 + Number(currentGoldEmiLoan["Accrued Interest Balance"] || 0)) * 100) / 100;
+  const savedFineRate = Math.max(0, Number(currentGoldEmiLoan["Over 30 Day Fine Rate (%)"]) || 0);
+  const optInFine = document.getElementById("gold-legacy-fine-optin").checked;
+  const fineRate = days > 30 ? (savedFineRate || (optInFine ? goldCurrentFineSetting : 0)) : 0;
+  const effectiveMonthlyRate = monthlyRate + fineRate;
+  const dailyInterest = Math.round((principal * effectiveMonthlyRate / 100 / 30) * 100) / 100;
+  const fineInterestDue = Math.round((principal * fineRate / 100 * days / 30) * 100) / 100;
+  const interestDue = Math.round((principal * effectiveMonthlyRate / 100 * days / 30 + Number(currentGoldEmiLoan["Accrued Interest Balance"] || 0)) * 100) / 100;
+  const regularInterestDue = Math.max(0, Math.round((interestDue - fineInterestDue) * 100) / 100);
   const amountInput = document.getElementById("gold-daily-amount");
   if (!goldDailyAmountManuallyEdited) amountInput.value = interestDue.toFixed(2);
   const payment = Number(amountInput.value || 0);
@@ -405,7 +436,17 @@ function updateGoldDailyCollectionSummary() {
   document.getElementById("gold-emi-interest-label").textContent = `Paid Interest · ${getGoldDailyPaidDays(currentGoldEmiLoan.ID)} days paid`;
   const interestPayment = Math.min(payment, interestDue);
   document.getElementById("gold-emi-interest-total").textContent = goldEmiMoney(getGoldDailyInterestPaid(currentGoldEmiLoan.ID));
-  document.getElementById("gold-daily-due-interest").textContent = goldEmiMoney(interestDue);
+  document.getElementById("gold-daily-due-interest").textContent = goldEmiMoney(regularInterestDue);
+  document.getElementById("gold-daily-fine-interest-wrap").classList.toggle("hidden", fineRate <= 0);
+  document.getElementById("gold-daily-fine-interest-label").textContent = `Over-30 Fine Interest (${fineRate}%/month)`;
+  document.getElementById("gold-daily-fine-interest").textContent = goldEmiMoney(fineInterestDue);
+  const over30Alert = document.getElementById("gold-over30-alert");
+  over30Alert.classList.toggle("hidden", days <= 30);
+  if (days > 30) {
+    document.getElementById("gold-legacy-fine-optin-wrap").classList.toggle("hidden", savedFineRate > 0);
+    document.getElementById("gold-over30-alert-title").textContent = `${days} days selected — over 30 days`;
+    document.getElementById("gold-over30-alert-breakdown").textContent = `Regular interest: ${goldEmiMoney(regularInterestDue)} · Fine interest: ${goldEmiMoney(fineInterestDue)} · Total due: ${goldEmiMoney(interestDue)}`;
+  }
   const originalPrincipal = Math.max(0, Number(currentGoldEmiLoan["Loan Amount Requested"]) || 0);
   const tenureDays = Math.max(0, Number(currentGoldEmiLoan["Loan Tenure"]) || 0);
   const savedTenureInterest = Number(currentGoldEmiLoan["Total Interest"]);
@@ -414,8 +455,19 @@ function updateGoldDailyCollectionSummary() {
   const principalInput = Number(document.getElementById("gold-daily-principal").value || 0);
   const principalPaid = Math.min(principal, Math.max(0, principalInput));
   const newPrincipal = Math.round((principal - principalPaid) * 100) / 100;
-  const newDailyInterest = Math.round((newPrincipal * monthlyRate / 100 / 30) * 100) / 100;
+  const newDailyInterest = Math.round((newPrincipal * effectiveMonthlyRate / 100 / 30) * 100) / 100;
   document.getElementById("gold-daily-summary").textContent = `${days} days · Interest/day ${goldEmiMoney(dailyInterest)} · Due for period ${goldEmiMoney(interestDue)} · Interest payment ${goldEmiMoney(interestPayment)} · Principal repaid ${goldEmiMoney(principalPaid)} · Remaining principal ${goldEmiMoney(newPrincipal)} · New daily interest ${goldEmiMoney(newDailyInterest)} · Total payment ${goldEmiMoney(interestPayment + principalPaid)}`;
+  if (fineRate > 0) {
+    document.getElementById("gold-daily-summary").textContent += `; Over-30 fine ${fineRate}%/month added to ${monthlyRate}%/month regular rate for the full ${days}-day period`;
+    document.getElementById("gold-daily-summary").textContent += `; Regular due ${goldEmiMoney(regularInterestDue)}; Fine interest ${goldEmiMoney(fineInterestDue)}; Total due ${goldEmiMoney(interestDue)}`;
+  } else if (days > 30) {
+    const fineEffectiveFrom = String(currentGoldEmiLoan["Over 30 Day Fine Effective From"] || "").trim();
+    const reason = fineEffectiveFrom ? `This loan predates ${fineEffectiveFrom}` : "No fine rate was saved on this loan";
+    document.getElementById("gold-daily-summary").textContent += `; Over-30 fine not applied: ${reason}. Select the option above to apply the current rate`;
+    document.getElementById("gold-daily-summary").textContent += `; Regular due ${goldEmiMoney(regularInterestDue)}; Fine interest ${goldEmiMoney(0)}; Total due ${goldEmiMoney(interestDue)}`;
+  } else {
+    document.getElementById("gold-daily-summary").textContent += `; Regular due ${goldEmiMoney(regularInterestDue)}; Fine interest ${goldEmiMoney(0)}; Total due ${goldEmiMoney(interestDue)}`;
+  }
 }
 
 function updateGoldEmiFineField() {
@@ -479,6 +531,7 @@ async function submitGoldEmiPayment(event) {
     if (result.status !== "success") throw new Error(result.message || "Could not save EMI payment.");
     lastGoldReceipt = { type: "emi", data: result };
     document.getElementById("gold-emi-print").classList.remove("hidden");
+    document.getElementById("gold-emi-whatsapp").classList.toggle("hidden", !normalizeGoldWhatsAppNumber(result.mobileNo || currentGoldEmiLoan["Mobile No"]));
     document.getElementById("gold-emi-submit").textContent = "Payment Saved";
     await fetchGoldEmiData();
   } catch (error) {
@@ -503,17 +556,22 @@ async function submitGoldDailyPayment() {
   const principal = getGoldDailyPrincipal(currentGoldEmiLoan);
   if (!Number.isFinite(principalAmount) || principalAmount < 0 || principalAmount > principal) return alert(`Principal repayment must be between ₹0 and ${goldEmiMoney(principal)}.`);
   const days = Math.floor((parseGoldEmiDate(endDate) - parseGoldEmiDate(startDate)) / 86400000) + 1;
-  const interestDue = Math.round((principal * Number(currentGoldEmiLoan["Rate of Interest (%)"] || 0) / 100 * days / 30 + Number(currentGoldEmiLoan["Accrued Interest Balance"] || 0)) * 100) / 100;
+  const savedFineRate = Math.max(0, Number(currentGoldEmiLoan["Over 30 Day Fine Rate (%)"]) || 0);
+  const useLegacyFineRate = savedFineRate <= 0 && document.getElementById("gold-legacy-fine-optin").checked;
+  const fineRate = days > 30 ? (savedFineRate || (useLegacyFineRate ? goldCurrentFineSetting : 0)) : 0;
+  const effectiveMonthlyRate = Number(currentGoldEmiLoan["Rate of Interest (%)"] || 0) + fineRate;
+  const interestDue = Math.round((principal * effectiveMonthlyRate / 100 * days / 30 + Number(currentGoldEmiLoan["Accrued Interest Balance"] || 0)) * 100) / 100;
   if (amount > interestDue) return alert(`Daily interest payment cannot exceed the interest due (${goldEmiMoney(interestDue)}). Principal is not changed by an interest payment.`);
   const submit = document.getElementById("gold-emi-submit");
   submit.disabled = true;
   submit.textContent = "Saving payment…";
   try {
-    const response = await postAppData({ action: "record_gold_daily_interest_payment", loanId: currentGoldEmiLoan.ID, startDate, endDate, amount, principalAmount });
+    const response = await postAppData({ action: "record_gold_daily_interest_payment", loanId: currentGoldEmiLoan.ID, startDate, endDate, amount, principalAmount, useLegacyFineRate });
     const result = await response.json();
     if (result.status !== "success") throw new Error(result.message || "Could not save the daily interest payment.");
     lastGoldReceipt = { type: "daily", data: result };
     document.getElementById("gold-emi-print").classList.remove("hidden");
+    document.getElementById("gold-emi-whatsapp").classList.toggle("hidden", !normalizeGoldWhatsAppNumber(result.mobileNo || currentGoldEmiLoan["Mobile No"]));
     await fetchGoldEmiData();
     currentGoldEmiLoan = goldEmiLoans.find(loan => String(loan.ID) === String(result.loanId || currentGoldEmiLoan.ID)) || currentGoldEmiLoan;
     const paidThrough = getGoldDailyLastPaidDate(currentGoldEmiLoan.ID);
@@ -542,6 +600,40 @@ function printLastGoldReceipt() {
   if (!popup) return alert("Please allow pop-ups to print the payment receipt.");
   if (lastGoldReceipt.type === "daily") printGoldDailyReceipt(popup, lastGoldReceipt.data);
   else printGoldEmiPaymentReceipt(popup, lastGoldReceipt.data);
+}
+
+function normalizeGoldWhatsAppNumber(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) digits = `91${digits}`;
+  else if (digits.length === 11 && digits.startsWith("0")) digits = `91${digits.slice(1)}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : "";
+}
+
+function goldWhatsAppLink(phone, message, label) {
+  const number = normalizeGoldWhatsAppNumber(phone);
+  if (!number) return "";
+  const href = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  return `<a class="gold-action gold-whatsapp" href="${goldEmiEscape(href)}" target="_blank" rel="noopener" title="Open a WhatsApp message draft"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> ${label}</a>`;
+}
+
+function goldOverdueWhatsAppLink(loan, days) {
+  const name = loan["Borrower Name"] || "Customer";
+  const applicationNo = loan["Application No"] || loan.ID;
+  const message = `Dear ${name}, our records show ${days} days of unpaid interest for your Gold Loan (${applicationNo}). Please contact us to arrange your payment. If you have already paid, please ignore this reminder.`;
+  return goldWhatsAppLink(loan["Mobile No"], message, "Remind");
+}
+
+function openGoldPaymentWhatsApp() {
+  if (!lastGoldReceipt) return;
+  const receipt = lastGoldReceipt.data;
+  const phone = normalizeGoldWhatsAppNumber(receipt.mobileNo || currentGoldEmiLoan?.["Mobile No"]);
+  if (!phone) return alert("This customer has no valid WhatsApp number saved.");
+  const name = receipt.customerName || currentGoldEmiLoan?.["Borrower Name"] || "Customer";
+  const applicationNo = receipt.applicationNo || currentGoldEmiLoan?.["Application No"] || "";
+  const message = lastGoldReceipt.type === "daily"
+    ? `Dear ${name}, we received your Gold Loan interest payment of ${goldEmiMoney(receipt.interestPaid)}${Number(receipt.principalPaid) > 0 ? ` and principal repayment of ${goldEmiMoney(receipt.principalPaid)}` : ""} on ${displayGoldEmiDate(receipt.paymentDate)}. Application: ${applicationNo}. Thank you.`
+    : `Dear ${name}, we received your Gold Loan EMI payment of ${goldEmiMoney(receipt.totalPaid)} on ${displayGoldEmiDate(receipt.paymentDate)}. Application: ${applicationNo}. Thank you.`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
 }
 
 function printGoldDailyReceipt(popup, receipt) {

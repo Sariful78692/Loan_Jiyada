@@ -1,10 +1,11 @@
 /* Loan Management PWA service worker.
    Financial/API data is never cached; only static app files and blank entry templates are stored. */
-const STATIC_CACHE = "loan-manager-static-v23";
+const STATIC_CACHE = "loan-manager-static-v33";
 const APP_SHELL = [
   "/offline.html",
   "/CustomerEntry.html",
   "/GoldLoanEntry.html",
+  "/GoldLoanSetting.html",
   "/PersonalLoanEntry.html",
   "/IndusindAccountEntry.html",
   "/manifest.webmanifest",
@@ -27,6 +28,7 @@ const APP_SHELL = [
   "/css/login-layout-fix.css",
   "/css/metal_rates.css",
   "/css/gold-camera.css",
+  "/css/gold-loan-settings.css",
   "/css/account-menu.css",
   "/css/theme.css",
   "/js/pwa.js",
@@ -40,6 +42,7 @@ const APP_SHELL = [
   "/js/customer_edit.js",
   "/js/report.js",
   "/js/gold_loan.js",
+  "/js/gold_loan_settings.js",
   "/js/goldLoanEntry.js",
   "/js/gold_loan_camera.js",
   "/js/gold_loan_details.js",

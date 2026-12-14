@@ -1,6 +1,7 @@
 let goldLoanCalculation = {};
 let goldEditId = new URLSearchParams(window.location.search).get("edit");
 let savedGoldLoanPhotos = { customer: "", gold: "" };
+let goldInterestRateSettings = [];
 
 document.addEventListener("DOMContentLoaded", () => {
   addGoldCustomerFields();
@@ -22,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ["goldRepaymentType", "goldValuationDate", "goldAppDate", "goldLoanTenureUnit"].forEach(id => document.getElementById(id).addEventListener("change", () => {
     if (id === "goldLoanTenureUnit") {
       document.getElementById("goldLoanTenure").value = document.getElementById(id).value === "Days" ? "365" : "12";
+      applyGoldInterestRateForUnit_();
     }
     updateGoldTenureUnit();
     calculateGoldLoan();
@@ -30,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("gold-table-body").addEventListener("input", calculateGoldLoan);
   document.getElementById("gold-loan-form").addEventListener("submit", handleGoldLoanSubmit);
   document.getElementById("cancel-gold-btn").addEventListener("click", () => { window.location.href = "GoldLoanDetails.html"; });
+  loadGoldInterestRateSettings_();
   [["goldNomineeImage", "goldNomineeImagePreview", "goldNomineePhotoCard", "goldNomineePhotoCaption"], ["goldItemImage", "goldItemImagePreview", "goldItemPhotoCard", "goldItemPhotoCaption"]].forEach(([inputId, previewId, cardId, captionId]) => {
     document.getElementById(inputId).addEventListener("change", event => {
       const file = event.target.files[0];
@@ -39,6 +42,24 @@ document.addEventListener("DOMContentLoaded", () => {
   updateGoldTenureUnit();
   calculateGoldLoan();
 });
+
+async function loadGoldInterestRateSettings_() {
+  try {
+    const settings = await fetchAppData("app_settings");
+    goldInterestRateSettings = Array.isArray(settings.goldInterestRates) ? settings.goldInterestRates : [];
+    if (!goldEditId) applyGoldInterestRateForUnit_();
+  } catch (error) {
+    console.warn("Could not load Gold Loan interest rate settings.", error);
+  }
+}
+
+function applyGoldInterestRateForUnit_() {
+  const unit = document.getElementById("goldLoanTenureUnit")?.value;
+  const savedRate = goldInterestRateSettings.find(item => item.unit === unit);
+  if (!savedRate) return;
+  document.getElementById("goldInterestRate").value = savedRate.rate;
+  calculateGoldLoan();
+}
 
 function updateGoldTenureUnit() {
   const days = document.getElementById("goldLoanTenureUnit").value === "Days";
@@ -104,7 +125,11 @@ function fieldValue(id) { return document.getElementById(id)?.value?.trim() || "
 function showGoldEntryPhoto(previewId, source, fallback = "", caption = "Photo ready", cardId = "", captionId = "") {
   const image = document.getElementById(previewId);
   if (!image || !source) return;
-  image.onerror = fallback ? () => { image.onerror = null; image.src = fallback; } : null;
+  image.onerror = fallback ? () => {
+    image.onerror = null;
+    if (typeof fallback === "function") fallback(image);
+    else image.src = fallback;
+  } : null;
   image.src = source;
   image.classList.remove("hidden");
   const card = document.getElementById(cardId || (previewId === "goldNomineeImagePreview" ? "goldNomineePhotoCard" : "goldItemPhotoCard"));
@@ -117,10 +142,26 @@ function showGoldEntryPhoto(previewId, source, fallback = "", caption = "Photo r
 function goldEntryPhotoSource(url) {
   const source = String(url || "").trim();
   const match = source.match(/[?&]id=([^&]+)/i) || source.match(/\/d\/([^/?]+)/i);
-  if (!match) return { source, fallback: "" };
+  if (!match) return { source, fallback: "", fileId: "" };
   let id = match[1];
   try { id = decodeURIComponent(id); } catch (_) {}
-  return { source: `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w400`, fallback: source };
+  return { source: `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w400`, fallback: source, fileId: id };
+}
+
+async function loadGoldEntryPhotoFromDrive_(fileId, image, captionId) {
+  try {
+    const query = `view=gold_loan_photo&id=${encodeURIComponent(fileId)}&${appAuthQuery_()}&t=${Date.now()}`;
+    const response = await fetch(`${APPS_SCRIPT_URL}?${query}`, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+    const result = await response.json();
+    if (!response.ok || result.status !== "success" || !result.base64) throw new Error(result.message || "Photo preview unavailable.");
+    image.src = `data:${result.mimeType || "image/jpeg"};base64,${result.base64}`;
+  } catch (error) {
+    image.classList.add("hidden");
+    const placeholder = image.parentElement?.querySelector(".gold-entry-photo-placeholder");
+    placeholder?.classList.remove("hidden");
+    const caption = document.getElementById(captionId);
+    if (caption) caption.textContent = error.message || "Saved photo unavailable";
+  }
 }
 
 // Same applicant and nominee fields used in Customer Entry are added to the Gold Loan application.
@@ -330,7 +371,7 @@ async function loadGoldLoanForEdit(id) {
     document.querySelectorAll(".chk-doc").forEach(checkbox => { checkbox.checked = savedDocuments.includes(checkbox.value); });
     [["goldNomineeImagePreview", loan["Nominee Photo URL"], "goldNomineePhotoCard", "goldNomineePhotoCaption"], ["goldItemImagePreview", loan["Gold Item Photo URL"], "goldItemPhotoCard", "goldItemPhotoCaption"]].forEach(([previewId, url, cardId, captionId]) => {
       const photo = goldEntryPhotoSource(url);
-      if (photo.source) showGoldEntryPhoto(previewId, photo.source, photo.fallback, "Saved photo", cardId, captionId);
+      if (photo.source) showGoldEntryPhoto(previewId, photo.source, photo.fileId ? image => loadGoldEntryPhotoFromDrive_(photo.fileId, image, captionId) : photo.fallback, "Saved photo", cardId, captionId);
     });
     document.getElementById("goldLoanTenureUnit").value = loan["Loan Tenure Unit"] || "Months";
     updateGoldTenureUnit();

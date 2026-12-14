@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gold Loan Setting - Loan Management</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=indusind-1">
+  <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
+  <link rel="stylesheet" href="css/gold-loan-settings.css?v=20261214-interest-rates-1">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="/css/pwa.css?v=2">
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="brand"><h2>Loan Management</h2></div>
+      <ul class="nav-menu">
+        <li class="nav-item"><a href="Dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+        <li class="nav-item has-submenu">
+          <a href="#" class="nav-link submenu-toggle"><i class="fa-solid fa-users"></i> RD Customer <i class="fa-solid fa-chevron-down arrow"></i></a>
+          <ul class="submenu">
+            <li><a href="CustomerEntry.html">RD Customer Entry</a></li>
+            <li><a href="CustomerDetails.html?loan=RD%20Loan">RD Customer Details</a></li>
+            <li><a href="CustomerDetails.html?loan=RD%20Loan&amp;mode=collect">RD Collect</a></li>
+            <li><a href="CollectionReport.html">Collection Report</a></li>
+          </ul>
+        </li>
+        <li class="nav-item has-submenu open">
+          <a href="#" class="nav-link submenu-toggle" aria-expanded="true"><i class="fa-solid fa-coins"></i> Gold Loan <i class="fa-solid fa-chevron-down arrow"></i></a>
+          <ul class="submenu" style="display:block">
+            <li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li>
+            <li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li>
+            <li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li>
+            <li><a href="GoldLoanReport.html">Gold Loan EMI Report</a></li>
+            <li><a href="GoldLoanSetting.html" class="active">Gold Loan Setting</a></li>
+          </ul>
+        </li>
+      </ul>
+    </aside>
+    <main class="main-content">
+      <section class="gold-rate-page">
+        <header class="gold-rate-hero">
+          <span>GOLD LOAN</span>
+          <h1>Interest Rate Setting</h1>
+          <p>Set the default interest percentage used when a matching tenure unit is selected.</p>
+        </header>
+        <section class="gold-rate-card" aria-labelledby="gold-rate-form-heading">
+          <h2 id="gold-rate-form-heading">Add or update a rate</h2>
+          <form id="gold-interest-rate-form" class="gold-rate-form">
+            <div class="gold-rate-field">
+              <label for="gold-interest-unit">Tenure unit</label>
+              <select id="gold-interest-unit" required><option value="Months">Month</option><option value="Days">Day</option></select>
+            </div>
+            <div class="gold-rate-field">
+              <label for="gold-interest-value">Interest rate (%)</label>
+              <input id="gold-interest-value" type="number" min="0" max="100" step="0.01" placeholder="e.g. 12" required>
+            </div>
+            <button class="gold-rate-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Save Interest Rate</span></button>
+          </form>
+          <p class="gold-rate-help">Adding a rate for a unit that already exists will update its value.</p>
+          <p id="gold-rate-message" class="gold-rate-message" role="status" aria-live="polite" hidden></p>
+        </section>
+        <section class="gold-rate-card" aria-labelledby="gold-fine-form-heading">
+          <h2 id="gold-fine-form-heading">Over 30 day overdue fine interest</h2>
+          <p class="gold-rate-help gold-fine-description">This extra monthly rate is added to the normal rate for the full unpaid period when more than 30 days have passed since the last interest payment. Set it to 0 to turn the fine off.</p>
+          <form id="gold-over30-fine-form" class="gold-fine-form">
+            <div class="gold-rate-field">
+              <label for="gold-over30-fine-rate">Extra fine interest (% per month)</label>
+              <input id="gold-over30-fine-rate" type="number" min="0" max="100" step="0.01" placeholder="e.g. 2" required>
+            </div>
+            <button class="gold-rate-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Save Fine Interest</span></button>
+          </form>
+          <p id="gold-fine-rate-effective-date" class="gold-rate-help" aria-live="polite"></p>
+          <p id="gold-fine-rate-message" class="gold-rate-message" role="status" aria-live="polite" hidden></p>
+        </section>
+        <section class="gold-rate-card" aria-labelledby="gold-rate-saved-heading">
+          <h2 id="gold-rate-saved-heading">Saved interest rates</h2>
+          <div class="gold-rate-table-wrap">
+            <table class="gold-rate-table"><thead><tr><th>Tenure unit</th><th>Interest rate</th><th>Actions</th></tr></thead><tbody id="gold-interest-rate-list"><tr><td colspan="3">Loading saved rates…</td></tr></tbody></table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <script src="js/common.js?v=20261214-gold-interest-rates-1"></script>
+  <script src="js/gold_loan_settings.js?v=20261214-fine-effective-date-1"></script>
+  <script src="/js/pwa.js?v=2"></script>
+</body>
+</html>

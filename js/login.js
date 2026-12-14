@@ -1,5 +1,9 @@
 const loginSubmitButton = document.querySelector('#login-form button[type="submit"]');
 const defaultLoginButtonText = loginSubmitButton?.innerText || "Sign In";
+if (new URLSearchParams(window.location.search).get("auth") === "expired") {
+    const notice = document.getElementById("session-expired-notice");
+    if (notice) notice.hidden = false;
+}
 if (new URLSearchParams(window.location.search).get("permission") === "denied" && loginSubmitButton) {
     setLoginButtonState(loginSubmitButton, "No access assigned", "error");
     loginSubmitButton.title = "This account has no page permissions. Sign in with an administrator account and assign access in Settings → User access.";

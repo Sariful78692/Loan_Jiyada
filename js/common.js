@@ -1,7 +1,7 @@
 // ---------------- Common Setup (সব পেজে চলবে) ---------------- //
 
 // আপনার Google Apps Script এর আসল /exec URL — echo/temporary URL কখনো এখানে বসাবেন না
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxGFkOOUabezWh_lZyDXsFDTw7Sr3UO40AvwuoBsDf3ttMX_bymnad6oplPvghOYIzLoA/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHHcRL8497tugUCSZQ906vaidFU-Wh_OLdZ4RNjtQX1adOaFW72XzZzOmLMh-slLJKqw/exec";
 const APPS_SCRIPT_READ_URLS = [
   APPS_SCRIPT_URL
 ];
@@ -90,7 +90,8 @@ async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, force
         const query = `${view ? `view=${encodeURIComponent(view)}&` : ""}${loanType ? `loanType=${encodeURIComponent(loanType)}&` : ""}${forceRefresh ? "refresh=1&" : ""}${appAuthQuery_()}&`;
         const separator = APPS_SCRIPT_READ_URLS[urlIndex].includes("?") ? "&" : "?";
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const timeoutMs = view === "dashboard" ? 15000 : 30000;
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
         let response;
         let body;
         try {
@@ -109,7 +110,11 @@ async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, force
         } catch (_) {
           throw new Error("Apps Script returned a non-JSON response.");
         }
-        if (data && data.status === "error") throw new Error(data.message || "The server rejected this request.");
+        if (data && data.status === "error") {
+          const apiError = new Error(data.message || "The server rejected this request.");
+          apiError.code = data.code || "";
+          throw apiError;
+        }
         try {
           sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data }));
         } catch (cacheError) {
@@ -118,11 +123,23 @@ async function fetchFreshAppData(view = "", cacheKey = APP_DATA_CACHE_KEY, force
         if (urlIndex > 0) console.warn("Primary Apps Script URL failed; loaded data from the backup URL.");
         return data;
       } catch (error) {
+        if (error.code === "AUTH_REQUIRED") {
+          expireAppSession_();
+          throw error;
+        }
         lastError = error;
       }
     }
   }
   throw lastError || new Error("Could not load data from Apps Script.");
+}
+
+function expireAppSession_() {
+  ["loanLoggedIn", "loanSessionToken", "loanRole", "loanPermissions", "loanProfileImageUrl"].forEach(key => localStorage.removeItem(key));
+  invalidateAppDataCache();
+  if (!window.location.pathname.toLowerCase().endsWith("login.html")) {
+    window.location.replace("Login.html?auth=expired");
+  }
 }
 
 function projectAppDataView(data, view) {
@@ -727,6 +744,7 @@ document.addEventListener("DOMContentLoaded", function () {
   addAccountMenu();
   addMobileMenuToggle();
   addGroupLoanMenu();
+  addGoldLoanSettingMenuLink_();
   addIndusindAccountMenu();
   addPersonalLoanMenu();
   setGroupPageContext();
@@ -830,6 +848,23 @@ function addGroupLoanMenu() {
   navMenu.insertBefore(item, goldLoanItem || reportItem || null);
 }
 
+function addGoldLoanSettingMenuLink_() {
+  const goldEntry = document.querySelector('.sidebar a[href="GoldLoanEntry.html"]');
+  const submenu = goldEntry?.closest(".nav-item")?.querySelector(":scope > .submenu");
+  if (!submenu || submenu.querySelector('a[href="GoldLoanSetting.html"]')) return;
+  const item = document.createElement("li");
+  item.innerHTML = '<a href="GoldLoanSetting.html">Gold Loan Setting</a>';
+  const link = item.querySelector("a");
+  const isSettingsPage = window.location.pathname.toLowerCase().endsWith("goldloansetting.html");
+  if (isSettingsPage) {
+    link.classList.add("active");
+    item.closest(".nav-item")?.classList.add("open");
+    goldEntry.closest(".nav-item")?.classList.add("open");
+    goldEntry.closest(".nav-item")?.querySelector(":scope > .nav-link")?.setAttribute("aria-expanded", "true");
+  }
+  submenu.appendChild(item);
+}
+
 function addIndusindAccountMenu() {
   const navMenu = document.querySelector(".sidebar .nav-menu");
   if (!navMenu || navMenu.querySelector('[data-indusind-account-menu="true"]')) return;
@@ -905,6 +940,7 @@ function applyAppPermissionUi_() {
     route = sessionStorage.getItem("reopenCustomerLoan") === "true" ? [editModule, "reopen"] : [editModule, "edit"];
   }
   else if (path.endsWith("groupdetails.html")) route = ["group", "view"];
+  else if (path.endsWith("goldloansetting.html")) route = ["gold", "edit"];
   else if (path.endsWith("goldloanentry.html")) route = params.has("edit") ? ["gold", "edit"] : ["gold", "create"];
   else if (path.endsWith("goldloandetails.html") || path.endsWith("goldloanemi.html")) route = ["gold", "view"];
   else if (path.endsWith("personalloanentry.html")) route = params.has("edit") ? ["personal", "edit"] : ["personal", "create"];
@@ -937,6 +973,7 @@ function applyAppPermissionUi_() {
     const target = href.toLowerCase();
     let needed = null;
     if (target.startsWith("dashboard.html")) needed = ["dashboard", "view"];
+    else if (target.startsWith("goldloansetting.html")) needed = ["gold", "edit"];
     else if (target.startsWith("customerentry.html")) needed = target.includes("mode=group") ? ["group", "create"] : ["rd", "create"];
     else if (target.startsWith("customerdetails.html")) {
       const linkParams = new URL(link.href).searchParams;

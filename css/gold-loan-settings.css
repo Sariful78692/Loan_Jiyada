@@ -1,0 +1,36 @@
+.gold-rate-page { max-width: 1000px; margin: 0 auto; padding: 26px 0 52px; }
+.gold-rate-hero { margin-bottom: 22px; padding: 27px 30px; border: 1px solid #e7ddfa; border-radius: 18px; background: linear-gradient(118deg,#fffaf0 0%,#fff 58%,#f5f1ff 100%); box-shadow: 0 7px 20px rgba(45,35,68,.04); }
+.gold-rate-hero > span { color: #8c6a19; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.gold-rate-hero h1 { margin: 8px 0; color: #302344; font-size: clamp(25px,4vw,34px); letter-spacing: -.035em; }
+.gold-rate-hero p { max-width: 650px; margin: 0; color: #6b7280; font-size: 14px; line-height: 1.6; }
+.gold-rate-card { margin-bottom: 20px; padding: 24px; border: 1px solid #e6e8f0; border-radius: 16px; background: #fff; box-shadow: 0 9px 26px rgba(22,34,77,.06); }
+.gold-rate-card h2 { margin: 0 0 20px; color: #302344; font-size: 18px; letter-spacing: -.02em; }
+.gold-rate-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: 17px 18px; }
+.gold-fine-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.gold-fine-form .gold-rate-field { max-width: calc(50% - 9px); }
+.gold-fine-description { margin: -8px 0 17px; }
+.gold-rate-field label { display: block; margin-bottom: 8px; color: #48516a; font-size: 13px; font-weight: 700; }
+.gold-rate-field input,.gold-rate-field select { width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid #cdd3e1; border-radius: 9px; background: #fff; color: #252b40; font: inherit; transition: border-color .16s ease,box-shadow .16s ease; }
+.gold-rate-field input:focus,.gold-rate-field select:focus { outline: none; border-color: #7650e8; box-shadow: 0 0 0 3px rgba(118,80,232,.13); }
+.gold-rate-save { grid-column: 1 / -1; display: inline-flex; width: fit-content; min-width: 210px; min-height: 46px; align-items: center; justify-content: center; gap: 9px; margin-top: 2px; padding: 0 19px; border: 0; border-radius: 9px; background: linear-gradient(135deg,#7650e8,#6340d1); color: #fff; font: inherit; font-size: 14px; font-weight: 700; box-shadow: 0 5px 12px rgba(99,64,209,.2); cursor: pointer; transition: transform .15s ease,box-shadow .15s ease,opacity .15s ease; }
+.gold-rate-save:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 17px rgba(99,64,209,.27); }
+.gold-rate-save:focus-visible { outline: 3px solid rgba(118,80,232,.28); outline-offset: 2px; }
+.gold-rate-save:disabled { opacity: .65; cursor: wait; }
+.gold-rate-help { margin: 13px 0 0; color: #7b8494; font-size: 12px; line-height: 1.5; }
+.gold-rate-message { margin: 14px 0 0; padding: 10px 12px; border: 1px solid #b7e2c5; border-radius: 8px; background: #f0fbf3; color: #166534; font-size: 13px; }
+.gold-rate-message.is-error { color: #b91c1c; }
+.gold-rate-table-wrap { overflow-x: auto; }
+.gold-rate-table { width: 100%; border-collapse: collapse; }
+.gold-rate-table th,.gold-rate-table td { padding: 13px 14px; border-bottom: 1px solid #edf0f4; text-align: left; }
+.gold-rate-table th { color: #737b91; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.gold-rate-table td { color: #27314b; font-size: 14px; }
+.gold-rate-table tbody tr:last-child td { border-bottom: 0; }
+.gold-rate-table td:last-child { color: #6443c7; font-weight: 700; }
+.gold-rate-actions { display: flex; align-items: center; gap: 8px; }
+.gold-rate-action { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid #e1dcf2; border-radius: 7px; background: #faf9ff; color: #6143bb; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.gold-rate-action:hover { background: #f0edff; }
+.gold-rate-action:disabled { opacity: .6; cursor: wait; }
+.gold-rate-delete { border-color: #f0d5d5; background: #fffafa; color: #b42318; }
+.gold-rate-delete:hover { background: #fff0f0; }
+.gold-rate-table .gold-rate-empty { color: #7b8494; text-align: center; }
+@media(max-width:600px) { .gold-rate-page { padding: 14px 0 36px; }.gold-rate-hero,.gold-rate-card { padding: 18px; border-radius: 13px; }.gold-rate-form { grid-template-columns: 1fr; gap: 14px; }.gold-fine-form .gold-rate-field { max-width: none; }.gold-rate-save { width: 100%; min-width: 0; }.gold-rate-table th,.gold-rate-table td { padding: 11px 9px; } }

@@ -220,6 +220,8 @@ table td {
 .gold-row-actions { white-space:nowrap; }
 .gold-print { background:#2563eb; color:#fff; }
 .gold-pay { background:#169966; color:#fff; }
+.gold-whatsapp { background:#168b55; color:#fff; text-decoration:none; }
+.gold-whatsapp:hover { background:#117342; color:#fff; }
 .gold-emi-count { display:block; margin-top:4px; color:#64748b; font-size:10px; }
 .gold-photo-preview { display:none; position:fixed; z-index:2000; pointer-events:none; padding:5px; background:#fff; border:1px solid #d6d3d1; border-radius:8px; box-shadow:0 12px 36px #0004; }
 .gold-photo-preview.visible { display:block; }
@@ -229,7 +231,7 @@ table td {
 .gold-modal-card { position:relative; width:min(480px,100%); padding:26px; background:#fff; border-radius:12px; box-shadow:0 20px 60px #0003; }
 .gold-modal-card.gold-compact-modal { width:min(400px,100%); padding:15px 17px; border-radius:11px; }
 .gold-modal-card.gold-daily-modal { width:min(650px,100%); }
-.gold-modal-card.gold-daily-modal .gold-emi-principal-interest { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.gold-modal-card.gold-daily-modal .gold-emi-principal-interest { grid-template-columns:repeat(auto-fit,minmax(98px,1fr)); }
 .gold-daily-modal .gold-daily-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-right:28px; }
 .gold-daily-modal .gold-daily-heading h2 { margin:0; }
 .gold-daily-modal #gold-emi-customer { margin:0; padding:6px 10px; border-radius:7px; background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:700; white-space:nowrap; }
@@ -239,8 +241,10 @@ table td {
 .gold-daily-modal .gold-emi-principal-interest > div:nth-child(2) strong { color:#047857; }
 .gold-daily-modal .gold-emi-principal-interest > div:nth-child(3) { border-color:#fed7aa; background:#fff7ed; }
 .gold-daily-modal .gold-emi-principal-interest > div:nth-child(3) strong { color:#c2410c; }
-.gold-daily-modal .gold-emi-principal-interest > div:nth-child(4) { border-color:#ddd6fe; background:#f5f3ff; }
-.gold-daily-modal .gold-emi-principal-interest > div:nth-child(4) strong { color:#6d28d9; }
+.gold-daily-modal .gold-emi-principal-interest > div:nth-child(4) { border-color:#fecdd3; background:#fff1f2; }
+.gold-daily-modal .gold-emi-principal-interest > div:nth-child(4) strong { color:#be123c; }
+.gold-daily-modal .gold-emi-principal-interest > div:nth-child(5) { border-color:#ddd6fe; background:#f5f3ff; }
+.gold-daily-modal .gold-emi-principal-interest > div:nth-child(5) strong { color:#6d28d9; }
 .gold-modal-card.gold-compact-modal h2 { margin-bottom:4px; font-size:20px; }
 .gold-modal-card.gold-compact-modal .gold-emi-principal-interest { gap:7px; margin:8px 0; }
 .gold-modal-card.gold-compact-modal .gold-emi-principal-interest > div { gap:3px; padding:7px 9px; }
@@ -260,6 +264,12 @@ table td {
 .gold-fine-field.hidden { display:none; }
 .gold-fine-field { display:grid; gap:6px; margin:12px 0; color:#475569; font-size:12px; font-weight:700; }
 .gold-fine-field input { min-height:38px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:5px; font:inherit; }
+.gold-fine-optin { display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid #f2cf83; border-radius:8px; background:#fff9e9; color:#71520b; font-size:12px; }
+.gold-fine-optin input { width:16px; height:16px; accent-color:#b8860b; }
+.gold-over30-alert { margin:8px 0 12px; padding:11px 12px; border:1px solid #f3c66b; border-radius:8px; background:#fff8e7; color:#704d05; font-size:12px; }
+.gold-over30-alert > strong { display:block; color:#9a6200; font-size:13px; }
+.gold-over30-alert > p { margin:5px 0 0; line-height:1.5; }
+.gold-over30-alert .gold-fine-optin { margin-top:9px; }
 .gold-modal-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .gold-modal-actions .gold-cancel { border:1px solid #dc2626; background:#dc2626; color:#fff; transition:background .2s ease, box-shadow .2s ease, transform .2s ease; }
 .gold-modal-actions .gold-cancel:hover { background:#b91c1c; box-shadow:0 5px 14px #dc262655; transform:translateY(-2px); }

@@ -734,6 +734,7 @@ function openCollectionModal(id) {
   document.getElementById("collect-cust-name").innerText = selectedCustomerName;
   document.getElementById("collect-cust-id").innerText = "ID: " + selectedCustomerId;
   document.getElementById("print-receipt-btn").classList.add("hidden");
+  document.getElementById("whatsapp-receipt-btn").classList.add("hidden");
   document.getElementById("confirm-pay-btn").classList.remove("hidden");
   document.getElementById("close-collection-btn").innerText = "Cancel";
   updateCollectionRangeSummary();
@@ -892,12 +893,13 @@ async function submitCollection() {
     if (!collectedDates.length) throw new Error("The selected payments were already collected.");
     renderTable(currentFilteredCustomerData);
 
-    lastCollectionReceipt = { customerId: selectedCustomerId, customerName: selectedCustomerName, loanType: selectedLoanType, dates: collectedDates, dailyAmount: collectionAmount, totalAmount: collectionAmount * collectedDates.length, paidAt: new Date() };
+    lastCollectionReceipt = { customerId: selectedCustomerId, customerName: selectedCustomerName, mobileNo: customer?.["Mobile No"] || "", loanType: selectedLoanType, dates: collectedDates, dailyAmount: collectionAmount, totalAmount: collectionAmount * collectedDates.length, paidAt: new Date() };
     document.getElementById("print-receipt-btn").classList.remove("hidden");
+    document.getElementById("whatsapp-receipt-btn").classList.toggle("hidden", !normalizeCollectionWhatsAppNumber(lastCollectionReceipt.mobileNo));
     payBtn.classList.add("hidden");
     document.getElementById("close-collection-btn").innerText = "Close";
     const skippedCount = Number(result.duplicateCount || 0);
-    alert(`Payment confirmed for ${collectedDates.length} day(s)${skippedCount ? `; ${skippedCount} already-paid day(s) were skipped` : ""}. You can now print the receipt.`);
+    alert(`Payment confirmed for ${collectedDates.length} day(s)${skippedCount ? `; ${skippedCount} already-paid day(s) were skipped` : ""}. You can now print or share the receipt on WhatsApp.`);
   } catch (err) {
     alert("Payment could not be completed: " + err.message);
     console.error(err);
@@ -905,6 +907,27 @@ async function submitCollection() {
     payBtn.disabled = false;
     payBtn.innerText = "Confirm Payment";
   }
+}
+
+function normalizeCollectionWhatsAppNumber(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) digits = `91${digits}`;
+  else if (digits.length === 11 && digits.startsWith("0")) digits = `91${digits.slice(1)}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : "";
+}
+
+function shareCollectionReceiptOnWhatsApp() {
+  if (!lastCollectionReceipt) return;
+  const receipt = lastCollectionReceipt;
+  const number = normalizeCollectionWhatsAppNumber(receipt.mobileNo);
+  if (!number) return alert("This customer has no valid WhatsApp number saved.");
+  const firstDate = receipt.dates[0];
+  const lastDate = receipt.dates[receipt.dates.length - 1];
+  const formatDate = value => String(value || "").split("-").reverse().join("-");
+  const amount = Number(receipt.totalAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dayCount = receipt.dates.length;
+  const message = `Dear ${receipt.customerName || "Customer"}, your ${receipt.loanType || "RD Loan"} installment payment has been received.\nPaid days: ${dayCount}\nPayment period: ${formatDate(firstDate)}${firstDate === lastDate ? "" : ` to ${formatDate(lastDate)}`}\nAmount received: ₹${amount}\nCustomer ID: ${receipt.customerId || ""}\nThank you.`;
+  window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
 }
 
 function printCollectionDetails() {

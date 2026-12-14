@@ -21,6 +21,9 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.view === "gold_emi_report") {
     return doGetGoldEmiReportData();
   }
+  if (requestedView === "gold_loan_photo") {
+    return doGetGoldLoanPhoto_(requestParams.id);
+  }
   if (e && e.parameter && e.parameter.view === "gold_application_no") {
     var goldNumberSheet = getOrCreateGoldSheet(SpreadsheetApp.getActiveSpreadsheet());
     var goldNumberHeaders = goldNumberSheet.getRange(1, 1, 1, goldNumberSheet.getLastColumn()).getValues()[0].map(function(value) { return String(value || "").trim(); });
@@ -300,7 +303,8 @@ function doGetGoldEmiReportData() {
     return {
       gold_loans: readReportSheet_(ss.getSheetByName("Gold_Loans"), timezone),
       gold_emi_payments: readReportSheet_(ss.getSheetByName("Gold_Loan_EMI_Payments"), timezone),
-      collections: readReportCollections_(ss, timezone, true)
+      collections: readReportCollections_(ss, timezone, true),
+      gold_over30_day_fine_rate: readAppLogoSettings_(ss).over30DayFineRate
     };
   });
 }
@@ -677,6 +681,15 @@ function doPost(e) {
     if (data.action === "save_app_logo" || data.action === "delete_app_logo") {
       return jsonResponse(saveAppLogoSetting_(ss, data, folderId));
     }
+    if (data.action === "save_gold_interest_rate") {
+      return jsonResponse(saveGoldInterestRateSetting_(ss, data));
+    }
+    if (data.action === "delete_gold_interest_rate") {
+      return jsonResponse(deleteGoldInterestRateSetting_(ss, data));
+    }
+    if (data.action === "save_gold_over30_day_fine_rate") {
+      return jsonResponse(saveGoldOver30DayFineRate_(ss, data));
+    }
 
     if (["create_indusind_account", "update_indusind_account", "delete_indusind_account"].indexOf(data.action) !== -1) {
       var indusindResult = handleIndusindAccountAction(ss, data, folderId);
@@ -1045,6 +1058,12 @@ function doPost(e) {
       }
       var goldId = "GL-" + new Date().getTime();
       var timestamp = new Date();
+      var fineSettingsForNewLoan = readAppLogoSettings_(ss);
+      var goldApplicationDate = String(data.appDate || "").trim().slice(0, 10);
+      var goldFineEffectiveFrom = String(fineSettingsForNewLoan.over30DayFineEffectiveFrom || "");
+      var goldLoanFineRate = /^\d{4}-\d{2}-\d{2}$/.test(goldApplicationDate) && goldFineEffectiveFrom && goldApplicationDate >= goldFineEffectiveFrom
+        ? Math.max(0, Number(fineSettingsForNewLoan.over30DayFineRate) || 0)
+        : 0;
       
       var nomineePhotoUrl = uploadImageToDrive(data.nomineeImgBase64, data.nomineeImgType, data.nomineeImgName, folderId);
       var goldItemPhotoUrl = uploadImageToDrive(data.goldItemImgBase64, data.goldItemImgType, data.goldItemImgName, folderId);
@@ -1070,7 +1089,8 @@ function doPost(e) {
         "Processing Charge": data.processingCharge || 0, "Document Charge": data.documentCharge || 0,
         "Net Disbursement Amount": data.netDisbursementAmount || 0,
         "Loan Tenure": data.loanTenure || "", "Loan Tenure Unit": data.loanTenureUnit || "Months", "Outstanding Principal": data.loanAmount || 0, "Accrued Interest Balance": 0, "Purpose of Loan": data.purpose || "", "Scheme": data.scheme || "",
-        "Rate of Interest (%)": data.interestRate || "", "Repayment Method": data.repaymentType || "",
+        "Rate of Interest (%)": data.interestRate || "", "Over 30 Day Fine Rate (%)": goldLoanFineRate,
+        "Over 30 Day Fine Effective From": goldLoanFineRate > 0 ? goldFineEffectiveFrom : "", "Repayment Method": data.repaymentType || "",
         "Installment Amount": data.installmentAmount || "", "Total Interest": data.totalInterest || "",
         "Total Payable": data.totalPayable || "", "First EMI Date": data.firstEmiDate || "", "EMI Close Date": data.emiCloseDate || data.maturityDate || "", "Maturity Date": data.maturityDate || data.emiCloseDate || "", "Disbursement Mode": data.disbursementMode || "",
         "Bank Name": data.bankName || "", "A/C Holder Name": data.acHolderName || "", "A/C Number": data.acNumber || "",
@@ -1446,15 +1466,98 @@ function getOrCreateAppSettingsSheet_(ss) {
 
 function readAppLogoSettings_(ss) {
   var logos = { indusind: "", gold: "", rd: "" };
+  var goldInterestRates = [];
+  var over30DayFineRate = 0;
+  var over30DayFineEffectiveFrom = "";
   var sheet = ss.getSheetByName("App_Settings");
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     for (var row = 1; row < rows.length; row++) {
       var key = String(rows[row][0] || "").trim();
       if (Object.prototype.hasOwnProperty.call(logos, key)) logos[key] = String(rows[row][1] || "");
+      if (key === "gold_interest_rates") {
+        try { goldInterestRates = JSON.parse(String(rows[row][1] || "[]")); } catch (error) { goldInterestRates = []; }
+      }
+      if (key === "gold_over30_day_fine_rate") over30DayFineRate = Number(rows[row][1]) || 0;
+      if (key === "gold_over30_day_fine_effective_from") over30DayFineEffectiveFrom = String(rows[row][1] || "").trim();
     }
   }
-  return { storage: "database", logos: logos };
+  return { storage: "database", logos: logos, goldInterestRates: Array.isArray(goldInterestRates) ? goldInterestRates : [], over30DayFineRate: over30DayFineRate, over30DayFineEffectiveFrom: over30DayFineEffectiveFrom };
+}
+
+function saveGoldOver30DayFineRate_(ss, data) {
+  var rate = Number(data.rate);
+  if (!isFinite(rate) || rate < 0 || rate > 100) return { status: "error", message: "Enter a fine interest rate from 0 to 100." };
+  var sheet = getOrCreateAppSettingsSheet_(ss);
+  var values = sheet.getDataRange().getValues();
+  var effectiveFrom = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var rateSaved = false;
+  for (var row = 1; row < values.length; row++) {
+    if (String(values[row][0] || "").trim() !== "gold_over30_day_fine_rate") continue;
+    sheet.getRange(row + 1, 2, 1, 2).setValues([[rate, new Date()]]);
+    rateSaved = true;
+    break;
+  }
+  if (!rateSaved) sheet.appendRow(["gold_over30_day_fine_rate", rate, new Date()]);
+  values = sheet.getDataRange().getValues();
+  var effectiveDateSaved = false;
+  for (var effectiveRow = 1; effectiveRow < values.length; effectiveRow++) {
+    if (String(values[effectiveRow][0] || "").trim() !== "gold_over30_day_fine_effective_from") continue;
+    sheet.getRange(effectiveRow + 1, 2, 1, 2).setValues([[effectiveFrom, new Date()]]);
+    effectiveDateSaved = true;
+    break;
+  }
+  if (!effectiveDateSaved) sheet.appendRow(["gold_over30_day_fine_effective_from", effectiveFrom, new Date()]);
+  clearDashboardCache();
+  return { status: "success", over30DayFineRate: rate, over30DayFineEffectiveFrom: effectiveFrom };
+}
+
+function saveGoldInterestRateSetting_(ss, data) {
+  var unit = String(data.unit || "").trim();
+  var rate = Number(data.rate);
+  if (["Days", "Months"].indexOf(unit) < 0 || !isFinite(rate) || rate < 0 || rate > 100) {
+    return { status: "error", message: "Choose Days or Months and enter a rate from 0 to 100." };
+  }
+  var sheet = getOrCreateAppSettingsSheet_(ss);
+  var values = sheet.getDataRange().getValues();
+  var settingRow = -1;
+  var rates = [];
+  for (var row = 1; row < values.length; row++) {
+    if (String(values[row][0] || "").trim() !== "gold_interest_rates") continue;
+    settingRow = row + 1;
+    try { rates = JSON.parse(String(values[row][1] || "[]")); } catch (error) { rates = []; }
+    break;
+  }
+  if (!Array.isArray(rates)) rates = [];
+  rates = rates.filter(function(item) { return item && ["Days", "Months"].indexOf(String(item.unit)) >= 0 && isFinite(Number(item.rate)); });
+  var existing = rates.findIndex(function(item) { return item.unit === unit; });
+  var savedRate = { unit: unit, rate: rate };
+  if (existing >= 0) rates[existing] = savedRate;
+  else rates.push(savedRate);
+  if (settingRow > 0) sheet.getRange(settingRow, 2, 1, 2).setValues([[JSON.stringify(rates), new Date()]]);
+  else sheet.appendRow(["gold_interest_rates", JSON.stringify(rates), new Date()]);
+  return { status: "success", goldInterestRates: rates };
+}
+
+function deleteGoldInterestRateSetting_(ss, data) {
+  var unit = String(data.unit || "").trim();
+  if (["Days", "Months"].indexOf(unit) < 0) return { status: "error", message: "Choose a valid tenure unit." };
+  var sheet = ss.getSheetByName("App_Settings");
+  if (!sheet || sheet.getLastRow() < 2) return { status: "error", message: "No saved interest rates were found." };
+  var values = sheet.getDataRange().getValues();
+  var settingRow = -1;
+  var rates = [];
+  for (var row = 1; row < values.length; row++) {
+    if (String(values[row][0] || "").trim() !== "gold_interest_rates") continue;
+    settingRow = row + 1;
+    try { rates = JSON.parse(String(values[row][1] || "[]")); } catch (error) { rates = []; }
+    break;
+  }
+  if (settingRow < 0 || !Array.isArray(rates)) return { status: "error", message: "No saved interest rates were found." };
+  var updatedRates = rates.filter(function(item) { return item && item.unit !== unit; });
+  if (updatedRates.length === rates.length) return { status: "error", message: "That interest rate was not found." };
+  sheet.getRange(settingRow, 2, 1, 2).setValues([[JSON.stringify(updatedRates), new Date()]]);
+  return { status: "success", goldInterestRates: updatedRates };
 }
 
 function saveAppLogoSetting_(ss, data, folderId) {
@@ -1706,14 +1809,22 @@ function recordGoldDailyInterestPayment(ss, goldSheet, data) {
     }
     if (priorEnd && startDate <= priorEnd) return { status: "error", message: "This date range overlaps an earlier collection. Start after " + goldLoanDateIso(priorEnd) + "." };
     var days = Math.floor((endDate.getTime() - startDate.getTime()) / 86400000) + 1;
-    var interestDue = Math.round((principal * rateAnnual / 100 * days / 30 + accruedBalance) * 100) / 100;
+    var savedFineRate = Math.max(0, Number(loan["Over 30 Day Fine Rate (%)"]) || 0);
+    var useLegacyFineRate = data.useLegacyFineRate === true || String(data.useLegacyFineRate).toLowerCase() === "true";
+    var currentFineRate = Math.max(0, Number(readAppLogoSettings_(ss).over30DayFineRate) || 0);
+    var fineRate = days > 30 ? (savedFineRate || (useLegacyFineRate ? currentFineRate : 0)) : 0;
+    if (useLegacyFineRate && (days <= 30 || savedFineRate > 0 || !(currentFineRate > 0))) return { status: "error", message: "The current over-30 fine rate cannot be applied to this payment." };
+    var fineInterestDue = principal * fineRate / 100 * days / 30;
+    var regularInterestDue = principal * rateAnnual / 100 * days / 30;
+    var interestDue = Math.round((regularInterestDue + fineInterestDue + accruedBalance) * 100) / 100;
+    fineInterestDue = Math.round(fineInterestDue * 100) / 100;
     if (amount > interestDue) return { status: "error", message: "Daily interest payment cannot exceed the interest due. Principal is not changed by an interest payment." };
     var interestPaid = amount;
     var principalPaid = Math.round(principalPayment * 100) / 100;
     var remainingPrincipal = Math.max(0, Math.round((principal - principalPaid) * 100) / 100);
     var remainingInterest = Math.round((interestDue - interestPaid) * 100) / 100;
     var dailyInterest = Math.round((remainingPrincipal * rateAnnual / 100 / 30) * 100) / 100;
-    var extraHeaders = ["Period Start", "Period End", "Payment Type", "Interest Amount", "Principal Paid", "Outstanding Principal", "Daily Interest"];
+    var extraHeaders = ["Period Start", "Period End", "Payment Type", "Interest Amount", "Principal Paid", "Outstanding Principal", "Daily Interest", "Over 30 Day Fine Interest", "Over 30 Day Fine Rate (%)"];
     var missing = extraHeaders.filter(function(header) { return paymentHeaders.indexOf(header) < 0; });
     if (missing.length) {
       paymentSheet.getRange(1, paymentHeaders.length + 1, 1, missing.length).setValues([missing]);
@@ -1728,7 +1839,7 @@ function recordGoldDailyInterestPayment(ss, goldSheet, data) {
       "Paid Date": paymentDate, "Payment Date": paymentDate, "Amount": amount + principalPaid, "EMI Amount": amount,
       "Fine Amount": 0, "Total Paid": amount + principalPaid, "Period Start": startDateText, "Period End": endDateText,
       "Payment Type": principalPaid > 0 ? "Daily Interest + Principal" : "Daily Interest", "Interest Amount": interestPaid, "Principal Paid": principalPaid,
-      "Outstanding Principal": remainingPrincipal, "Daily Interest": dailyInterest, "Timestamp": new Date()
+      "Outstanding Principal": remainingPrincipal, "Daily Interest": dailyInterest, "Over 30 Day Fine Interest": fineInterestDue, "Over 30 Day Fine Rate (%)": fineRate, "Timestamp": new Date()
     };
     paymentSheet.appendRow(paymentHeaders.map(function(header) { return Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ""; }));
     var currentHeaders = goldSheet.getRange(1, 1, 1, goldSheet.getLastColumn()).getValues()[0].map(function(header) { return String(header).trim(); });
@@ -1745,7 +1856,7 @@ function recordGoldDailyInterestPayment(ss, goldSheet, data) {
       customerName: loan["Borrower Name"] || "", mobileNo: loan["Mobile No"] || "", startDate: startDateText,
       endDate: endDateText, paymentDate: paymentDate, days: days, interestPaid: interestPaid,
       principalPaid: principalPaid, outstandingPrincipal: remainingPrincipal, accruedInterest: remainingInterest,
-      dailyInterest: dailyInterest, totalPaid: amount + principalPaid
+      dailyInterest: dailyInterest, over30DayFineRate: fineRate, over30DayFineInterest: fineInterestDue, totalPaid: amount + principalPaid
     };
   } finally {
     lock.releaseLock();
@@ -2077,9 +2188,24 @@ function hasAppPermission_(context, module, action) {
 }
 
 function permissionForView_(view) {
-  var views = { dashboard: ["dashboard", "view"], rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"], customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_application_no: ["gold", "create"], indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"], app_settings: ["settings", "view"] };
+  var views = { dashboard: ["dashboard", "view"], rd_customer_details: ["rd", "view"], group_details: ["group", "view"], collection_report: ["reports", "view"], customer_report: ["reports", "view"], gold_emi_report: ["gold", "view"], gold_loan_photo: ["gold", "view"], gold_application_no: ["gold", "create"], indusind_accounts: ["indusind", "view"], personal_loan_entries: ["personal", "view"], personal_loan_payments: ["personal", "view"], app_settings: ["settings", "view"] };
   var permission = views[view];
   return permission ? { module: permission[0], action: permission[1] } : null;
+}
+
+function doGetGoldLoanPhoto_(fileId) {
+  var id = String(fileId || "").trim();
+  if (!/^[a-zA-Z0-9_-]{10,}$/.test(id)) return jsonResponse({ status: "error", message: "This saved photo link is invalid." });
+  try {
+    var blob = DriveApp.getFileById(id).getBlob();
+    var mimeType = String(blob.getContentType() || "");
+    if (mimeType.indexOf("image/") !== 0) return jsonResponse({ status: "error", message: "The saved file is not an image." });
+    var bytes = blob.getBytes();
+    if (bytes.length > 8 * 1024 * 1024) return jsonResponse({ status: "error", message: "This saved photo is too large to preview." });
+    return jsonResponse({ status: "success", mimeType: mimeType, base64: Utilities.base64Encode(bytes) });
+  } catch (error) {
+    return jsonResponse({ status: "error", message: "The saved photo could not be read from Drive." });
+  }
 }
 
 function filterDashboardDataForPermissions_(data, context) {
@@ -2168,6 +2294,9 @@ function permissionForPost_(ss, data) {
   else if (action === "update_indusind_account") module = "indusind", permission = "edit";
   else if (action === "delete_indusind_account") module = "indusind", permission = "delete";
   else if (["save_app_logo", "delete_app_logo"].indexOf(action) >= 0) module = "settings", permission = "manage";
+  else if (action === "save_gold_interest_rate") module = "gold", permission = "edit";
+  else if (action === "delete_gold_interest_rate") module = "gold", permission = "edit";
+  else if (action === "save_gold_over30_day_fine_rate") module = "gold", permission = "edit";
   else return null;
   return { module: module, action: permission };
 }

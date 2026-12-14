@@ -6,12 +6,33 @@ let financialPieChartInstance = null;
 
 document.addEventListener("DOMContentLoaded", async function () {
   applyChartDefaults();
+  setDashboardLoadStatus("Loading dashboard data…", false);
   await loadDashboardData();
 });
+
+function setDashboardLoadStatus(message, showRetry = false) {
+  const status = document.getElementById("dashboard-load-status");
+  if (!status) return;
+  status.hidden = !message;
+  status.replaceChildren();
+  if (message) status.append(document.createTextNode(message));
+  if (showRetry) {
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Retry";
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      setDashboardLoadStatus("Retrying dashboard data…", false);
+      await loadDashboardData();
+    });
+    status.append(" ", retry);
+  }
+}
 
 async function loadDashboardData() {
   try {
     const data = await fetchAppData("dashboard");
+    setDashboardLoadStatus("", false);
 
     console.log("Dashboard Data Loaded Successfully:", data);
 
@@ -58,6 +79,10 @@ async function loadDashboardData() {
 
   } catch (err) {
     console.error("Failed to load dashboard data:", err);
+    const detail = err?.name === "AbortError"
+      ? "The database request timed out. Check your connection and try again."
+      : `Could not load dashboard data: ${err?.message || "Unknown error."}`;
+    setDashboardLoadStatus(detail, true);
   }
 }
 

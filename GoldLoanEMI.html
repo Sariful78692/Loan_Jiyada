@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gold Loan EMI Payments</title>
     <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
-    <link rel="stylesheet" href="css/customer.css?v=20261026-collect-confirm-1">
+    <link rel="stylesheet" href="css/customer.css?v=20261214-free-whatsapp-1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
@@ -40,21 +40,26 @@
         <form id="gold-emi-form" class="gold-modal-card" novalidate>
             <button type="button" id="gold-emi-close" class="gold-modal-close" aria-label="Close">&times;</button>
             <div class="gold-daily-heading"><h2 id="gold-emi-modal-title">Collect EMI</h2><p id="gold-emi-customer"></p></div>
-            <div class="gold-emi-principal-interest"><div><span>Total Principal Amount</span><strong id="gold-emi-principal-total">₹0.00</strong></div><div><span id="gold-emi-interest-label">Total Interest</span><strong id="gold-emi-interest-total">₹0.00</strong></div><div id="gold-daily-due-interest-wrap" class="hidden"><span>Due Interest</span><strong id="gold-daily-due-interest">₹0.00</strong></div><div id="gold-daily-tenure-interest-wrap" class="hidden"><span>Total Interest (Tenure Days)</span><strong id="gold-daily-tenure-interest">&#8377;0.00</strong></div></div>
+            <div class="gold-emi-principal-interest"><div><span>Total Principal Amount</span><strong id="gold-emi-principal-total">₹0.00</strong></div><div><span id="gold-emi-interest-label">Total Interest</span><strong id="gold-emi-interest-total">₹0.00</strong></div><div id="gold-daily-due-interest-wrap" class="hidden"><span>Regular Due Interest</span><strong id="gold-daily-due-interest">₹0.00</strong></div><div id="gold-daily-fine-interest-wrap" class="hidden"><span id="gold-daily-fine-interest-label">Over-30 Fine Interest</span><strong id="gold-daily-fine-interest">₹0.00</strong></div><div id="gold-daily-tenure-interest-wrap" class="hidden"><span>Total Interest (Tenure Days)</span><strong id="gold-daily-tenure-interest">&#8377;0.00</strong></div></div>
             <div class="gold-modal-fields"><label>Due date <input id="gold-emi-due-date" type="date" readonly></label><label>Payment date <input id="gold-emi-payment-date" type="date" required readonly></label></div>
             <label class="gold-fine-field hidden" id="gold-fine-wrap">Late EMI fine (₹) <input id="gold-emi-fine" type="number" min="0" step="0.01" value="0"></label>
             <div id="gold-daily-collection-fields" class="hidden">
                 <div class="gold-modal-fields"><label>From date <input id="gold-daily-from" type="date" required></label><label>To date <input id="gold-daily-to" type="date" required></label></div>
                 <p id="gold-daily-days-count" class="gold-emi-preview gold-days-selected" aria-live="polite">Select dates to see the number of days.</p>
+                <div id="gold-over30-alert" class="gold-over30-alert hidden" role="status" aria-live="polite">
+                    <strong id="gold-over30-alert-title">More than 30 days selected</strong>
+                    <p id="gold-over30-alert-breakdown"></p>
+                    <label id="gold-legacy-fine-optin-wrap" class="gold-fine-optin hidden"><input type="checkbox" id="gold-legacy-fine-optin"> Apply current over-30 fine rate to this existing loan <strong id="gold-legacy-fine-rate"></strong></label>
+                </div>
                 <label class="gold-fine-field">Interest payment (₹) <input id="gold-daily-amount" type="number" min="0.01" step="0.01" required readonly></label>
                 <label class="gold-fine-field">Principal repayment (optional) <input id="gold-daily-principal" type="number" min="0" step="0.01" value="0"></label>
                 <p id="gold-daily-summary" class="gold-emi-preview" aria-live="polite"></p>
             </div>
             <p id="gold-emi-summary" class="gold-emi-preview"></p>
-            <div class="gold-modal-actions"><button type="submit" id="gold-emi-submit" class="btn-primary">Pay EMI</button><button type="button" id="gold-emi-print" class="btn-secondary hidden">Print Receipt</button><button type="button" id="gold-emi-cancel" class="btn-secondary gold-cancel">Cancel</button></div>
+            <div class="gold-modal-actions"><button type="submit" id="gold-emi-submit" class="btn-primary">Pay EMI</button><button type="button" id="gold-emi-print" class="btn-secondary hidden">Print Receipt</button><button type="button" id="gold-emi-whatsapp" class="btn-secondary hidden"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp Receipt</button><button type="button" id="gold-emi-cancel" class="btn-secondary gold-cancel">Cancel</button></div>
         </form>
     </div>
-    <script src="js/common.js?v=20261130-purple-account-actions-1"></script><script src="js/gold_loan_emi.js?v=20261026-collect-confirm-1"></script>
+    <script src="js/common.js?v=20261130-purple-account-actions-1"></script><script src="js/gold_loan_emi.js?v=20261214-free-whatsapp-1"></script>
   <script src="/js/pwa.js?v=2"></script>
 </body>
 </html>

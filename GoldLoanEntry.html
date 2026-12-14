@@ -162,7 +162,7 @@
                         <div class="form-group"><label id="goldLoanTenureLabel">Tenure (months) *</label><input id="goldLoanTenure" type="number"
                                 min="1" max="60" value="12" required></div>
                         <div class="form-group"><label id="goldInterestRateLabel">Interest Rate (% p.a.) *</label><input id="goldInterestRate"
-                                type="number" min="0" step="0.01" value="12" required></div>
+                                type="number" min="0" step="0.01" value="12" required readonly aria-readonly="true" title="Set this rate from Gold Loan Setting"></div>
                         <div class="form-group"><label>Repayment Method *</label><select id="goldRepaymentType">
                                 <option value="EMI">Monthly EMI</option>
                                 <option value="Interest Only">Monthly Interest + Principal at Maturity</option>
@@ -228,7 +228,7 @@
         </div>
     </div>
     <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
-    <script src="js/gold_loan.js?v=20261106-edit-persist-1"></script>
+    <script src="js/gold_loan.js?v=20261214-drive-photo-proxy-1"></script>
     <script src="js/metal_rates.js?v=20261026-india-today-chart-1"></script>
     <script src="js/goldLoanEntry.js"></script>
     <script src="js/gold_loan_camera.js"></script>

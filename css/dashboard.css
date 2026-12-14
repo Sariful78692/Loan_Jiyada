@@ -379,3 +379,6 @@ body.dashboard-page .rd-overview-panel .rd-card:nth-child(3) p {
 }
 
 
+body.dashboard-page .dashboard-load-status { margin: 14px 0; padding: 12px 16px; border: 1px solid #f3c66d; border-radius: 10px; background: #fff8e8; color: #704b00; font-size: 14px; }
+body.dashboard-page .dashboard-load-status button { margin-left: 10px; padding: 7px 13px; border: 0; border-radius: 7px; background: #7c5a12; color: #fff; cursor: pointer; font: inherit; }
+body.dashboard-page .dashboard-load-status button:disabled { opacity: .6; cursor: wait; }
