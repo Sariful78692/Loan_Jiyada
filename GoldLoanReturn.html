@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gold Return</title>
+  <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
+  <link rel="stylesheet" href="css/customer.css?v=20261214-free-whatsapp-1">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="/css/pwa.css?v=2">
+  <style>
+    .return-tools{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin:16px 0}
+    .return-tools label{display:grid;gap:6px;color:#475569;font-size:13px;font-weight:700}
+    .return-tools input{min-width:min(360px,80vw);padding:11px 13px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+    .return-action{border:0;border-radius:8px;padding:9px 13px;background:#a66b00;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+    .return-action:disabled{opacity:.5;cursor:not-allowed}
+    #gold-return-customer-table{overflow:hidden;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 28px #39477712}
+    #gold-return-customer-table .data-table{border-collapse:separate!important;border-spacing:0}
+    #gold-return-customer-table thead{background:linear-gradient(105deg,#44338c,#5267b4 60%,#39859a);color:#fff}
+    #gold-return-customer-table thead th{padding:14px 12px;border:0;color:#fff;font-size:12px;font-weight:800;letter-spacing:.25px;white-space:nowrap}
+    #gold-return-customer-table tbody td{padding:14px 12px;border-bottom:1px solid #e9edf5;color:#34425b;font-size:13px;transition:background .18s}
+    #gold-return-customer-table tbody tr:nth-child(odd){background:#fff}
+    #gold-return-customer-table tbody tr:nth-child(even){background:#f5f7ff}
+    #gold-return-customer-table tbody tr:hover td{background:#eaf7fb}
+    #gold-return-customer-table tbody tr:last-child td{border-bottom:0}
+    .gold-table-loading{padding:22px!important;text-align:center;color:#52617a!important;font-weight:700}
+    .gold-table-loading i{margin-right:8px;color:#7458d8;font-size:15px}
+    .return-loan-id{display:inline-block;padding:5px 8px;border:1px solid #ded8ff;border-radius:7px;background:#f2efff;color:#5a48a4;font-size:12px;font-weight:800;white-space:nowrap}
+    .return-item-count{display:inline-block;padding:5px 9px;border:1px solid #bde9db;border-radius:20px;background:#e8fbf4;color:#157454;font-size:11px;font-weight:800;white-space:nowrap}
+    .return-item-count.is-empty{border-color:#dce2eb;background:#f1f4f8;color:#68758a}
+    .return-gold-weight{display:inline-block;padding:5px 8px;border-radius:7px;background:#fff6db;color:#8a5b05;font-weight:800;white-space:nowrap}
+    .return-gold-weight small{color:#9b762e;font-weight:600}
+    .return-action{background:linear-gradient(110deg,#f2cf69,#e8b431 58%,#f5d578);color:#151515;box-shadow:0 4px 11px #a66b0028;transition:transform .15s,box-shadow .15s}
+    .return-action:hover{transform:translateY(-1px);box-shadow:0 7px 15px #a66b0040}
+    .gold-return-articles{display:grid;gap:9px;max-height:260px;overflow:auto;padding:12px;border:1px solid #dbe3ed;border-radius:8px}
+    .gold-return-option{display:flex;gap:9px;align-items:flex-start}
+    .gold-return-history{font-size:13px;color:#475569;white-space:pre-line}
+    .gold-modal-card textarea{width:100%;resize:vertical}
+    #gold-return-form{width:min(500px,100%);max-height:min(84vh,680px);overflow-y:auto;padding:20px 22px;border:1px solid #f1e6c7;border-top:4px solid #d39a16;border-radius:15px;background:linear-gradient(155deg,#fff 0%,#fffdf7 100%);box-shadow:0 22px 64px #11182755}
+    #gold-return-form h2{display:flex;align-items:center;gap:9px;margin:0 40px 6px 0;color:#76500a;font-size:21px;letter-spacing:-.3px}
+    #gold-return-form h2:before{content:"✦";display:grid;width:32px;height:32px;place-items:center;border-radius:10px;background:linear-gradient(145deg,#f8d775,#e8ad2b);color:#694708;font:900 18px Arial,sans-serif;box-shadow:0 4px 10px #d39a1633}
+    #gold-return-customer{margin:0 0 10px;padding:8px 10px;border:1px solid #e3e7ff;border-left:3px solid #7460dc;border-radius:8px;background:linear-gradient(100deg,#f5f3ff,#f8fbff);color:#3b3b67;font-size:13px;font-weight:700}
+    #gold-return-form>label{display:grid;gap:5px;margin:8px 0;color:#475569;font-size:12px;font-weight:750}
+    .gold-return-datetime{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 9px}
+    .gold-return-datetime label{display:grid;gap:5px;color:#475569;font-size:12px;font-weight:750}
+    #gold-return-date,#gold-return-time,#gold-return-form textarea{box-sizing:border-box;width:100%;min-height:38px;padding:8px 10px;border:1px solid #d7ddea;border-radius:8px;background:#fff;color:#1e293b;font:500 13px Arial,sans-serif;transition:border-color .2s,box-shadow .2s}
+    #gold-return-date:focus,#gold-return-time:focus,#gold-return-form textarea:focus{outline:0;border-color:#8b78e6;box-shadow:0 0 0 3px #8b78e629}
+    #gold-return-articles{gap:5px;max-height:175px;padding:7px;border:1px solid #f0d995;border-radius:10px;background:linear-gradient(145deg,#fffaf0,#fff 80%)}
+    #gold-return-articles:empty{display:none}
+    #gold-return-articles .gold-return-option{align-items:center;gap:9px;padding:7px 9px;border:1px solid #f0e8d6;border-radius:8px;background:#fff;cursor:pointer;transition:transform .15s,border-color .15s,background .15s,box-shadow .15s;font-size:13px}
+    #gold-return-articles .gold-return-option:hover{transform:translateY(-1px);border-color:#e2bd63;background:#fffdf6;box-shadow:0 4px 12px #b8860b12}
+    #gold-return-articles .gold-return-option:has(input:checked){border-color:#c89a2a;background:#fff5d9;box-shadow:inset 3px 0 #c89a2a}
+    #gold-return-articles input{width:17px;height:17px;flex:0 0 auto;accent-color:#a66b00}
+    #gold-return-history{margin:8px 0;padding:7px 9px;border-radius:8px;background:#f1f5f9;color:#55657b;font-size:11px;line-height:1.45}
+    #gold-return-form .gold-modal-actions{gap:8px;margin-top:10px}
+    #gold-return-submit,#gold-return-form .gold-modal-actions .btn-secondary{min-height:38px;padding:8px 13px;border:0;border-radius:8px;font-size:12px;font-weight:800;transition:transform .15s,box-shadow .15s,filter .15s}
+    #gold-return-submit{background:linear-gradient(110deg,#f2cf69,#e8b431 55%,#f5d578);box-shadow:0 6px 15px #a66b0033;color:#151515}
+    #gold-return-submit:hover{transform:translateY(-1px);box-shadow:0 9px 20px #a66b0044;filter:saturate(1.1)}
+    #gold-return-form .gold-modal-actions .btn-secondary{border:1px solid #dc2626;background:linear-gradient(110deg,#ef4444,#dc2626);color:#fff;box-shadow:0 4px 11px #dc262633}
+    #gold-return-form .gold-modal-actions .btn-secondary:hover{background:linear-gradient(110deg,#dc2626,#b91c1c);box-shadow:0 6px 14px #dc262644}
+    #gold-return-form .gold-modal-close{top:17px;right:17px;width:36px;height:36px;font-size:24px}
+    @media(max-width:520px){#gold-return-form{padding:17px 15px;border-radius:13px}.gold-return-datetime{gap:7px}#gold-return-form h2{font-size:19px}#gold-return-submit{flex:1 1 100%}#gold-return-form .gold-modal-actions .btn-secondary{flex:1}}
+    @media(max-width:650px){.return-tools input{min-width:0;width:100%}.return-tools label{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="brand"><h2>Loan Management</h2></div>
+      <ul class="nav-menu">
+        <li class="nav-item"><a href="Dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+        <li class="nav-item has-submenu"><a href="#" class="nav-link submenu-toggle"><i class="fa-solid fa-users"></i> RD Customer <i class="fa-solid fa-chevron-down arrow"></i></a><ul class="submenu"><li><a href="CustomerEntry.html">RD Customer Entry</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan">RD Customer Details</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan&amp;mode=collect">RD Collect</a></li><li><a href="CollectionReport.html">Collection Report</a></li></ul></li>
+        <li class="nav-item has-submenu open"><a href="#" class="nav-link submenu-toggle active" aria-expanded="true"><i class="fa-solid fa-coins"></i> Gold Loan <i class="fa-solid fa-chevron-down arrow"></i></a><ul class="submenu" style="display:block"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan Payment Report</a></li><li><a href="GoldLoanReturn.html" class="active" aria-current="page">Gold Return</a></li></ul></li>
+      </ul>
+    </aside>
+    <main class="main-content"><section class="content-section">
+      <div class="gold-page-header"><div><p class="gold-eyebrow">PLEDGED GOLD</p><h1><i class="fa-solid fa-arrow-rotate-left"></i> Gold Return</h1><p>Find a Gold Loan customer and select the pledged item or items to return.</p></div><a href="GoldLoanReturnHistory.html" class="btn-secondary"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Gold Return History</a></div>
+      <div class="return-tools"><label>Search by customer, mobile or loan ID<input id="gold-return-search" type="search" placeholder="Type a name, mobile or ID" autocomplete="off"></label></div>
+      <div id="gold-return-customer-table" class="table-container" style="overflow-x:auto;background:#fff;padding:0"><table class="data-table gold-details-table" style="width:100%;border-collapse:collapse"><thead><tr><th>Loan ID</th><th>Application</th><th>Customer</th><th>Mobile</th><th>Gold weight</th><th>Items to return</th><th>Action</th></tr></thead><tbody id="gold-return-body"><tr><td colspan="7" class="gold-table-loading"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>Loading Gold Loan customers…</td></tr></tbody></table></div>
+    </section></main>
+  </div>
+  <div id="gold-return-modal" class="gold-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gold-return-title"><form id="gold-return-form" class="gold-modal-card">
+    <button type="button" id="gold-return-close" class="gold-modal-close" aria-label="Close">&times;</button><h2 id="gold-return-title">Return Pledged Gold</h2><p id="gold-return-customer"></p>
+    <div class="gold-return-datetime"><label>Return date<input id="gold-return-date" type="date" required></label><label>Return time<input id="gold-return-time" type="time" required></label></div><div id="gold-return-articles" class="gold-return-articles"></div>
+    <label>Note (optional) <textarea id="gold-return-note" rows="2" maxlength="300"></textarea></label><p id="gold-return-history" class="gold-return-history"></p>
+    <div class="gold-modal-actions"><button type="submit" id="gold-return-submit" class="btn-primary">Save Return &amp; Print Receipt</button><button type="button" id="gold-return-cancel" class="btn-secondary">Cancel</button></div>
+  </form></div>
+  <script src="js/common.js?v=20261218-fast-loader-1"></script><script src="js/gold_loan_return.js?v=20261218-table-spinner-2"></script><script src="/js/pwa.js?v=2"></script>
+</body>
+</html>

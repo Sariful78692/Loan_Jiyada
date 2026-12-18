@@ -30,6 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }));
   document.getElementById("goldDisbursementMode").addEventListener("change", toggleBankDetails);
   document.getElementById("gold-table-body").addEventListener("input", calculateGoldLoan);
+  document.getElementById("gold-table-body").addEventListener("change", event => { if (event.target.matches(".gold-weight-unit")) calculateGoldLoan(); });
   document.getElementById("gold-loan-form").addEventListener("submit", handleGoldLoanSubmit);
   document.getElementById("cancel-gold-btn").addEventListener("click", () => { window.location.href = "GoldLoanDetails.html"; });
   loadGoldInterestRateSettings_();
@@ -234,7 +235,7 @@ function toggleBankDetails() {
 function addGoldRow() {
   const tbody = document.getElementById("gold-table-body");
   const row = document.createElement("tr");
-  row.innerHTML = `<td class="row-sl"></td><td><input type="text" class="gold-input gold-description" placeholder="e.g. Chain"></td><td><select class="gold-input gold-purity"><option value="22K">22K</option><option value="24K">24K</option><option value="21K">21K</option><option value="18K">18K</option></select></td><td><input type="number" class="gold-input gold-gross" min="0" step="0.001" placeholder="0.000"></td><td><input type="number" class="gold-input gold-stone" min="0" step="0.001" value="0"></td><td><input type="number" class="gold-input gold-net" readonly placeholder="0.000"></td><td><input type="number" class="gold-input gold-rate" min="0" step="0.01" placeholder="0.00"></td><td><output class="gold-assessed-value">\u20B90.00</output></td><td><button type="button" class="btn-delete" onclick="deleteRow(this)" aria-label="Remove article"><i class="fa-solid fa-trash"></i></button></td>`;
+  row.innerHTML = `<td class="row-sl"></td><td><input type="text" class="gold-input gold-description" placeholder="e.g. Chain"></td><td><select class="gold-input gold-purity"><option value="22K">22K</option><option value="24K">24K</option><option value="21K">21K</option><option value="18K">18K</option></select></td><td><select class="gold-input gold-weight-unit" aria-label="Weight unit"><option value="g">Gram</option><option value="bhori">Bhori</option></select></td><td><input type="number" class="gold-input gold-gross" min="0" step="0.001" placeholder="0.000"></td><td><input type="number" class="gold-input gold-stone" min="0" step="0.001" value="0"></td><td><input type="number" class="gold-input gold-net" readonly placeholder="0.000"></td><td><input type="number" class="gold-input gold-rate" min="0" step="0.01" placeholder="0.00"></td><td><output class="gold-assessed-value">\u20B90.00</output></td><td><button type="button" class="btn-delete" onclick="deleteRow(this)" aria-label="Remove article"><i class="fa-solid fa-trash"></i></button></td>`;
   tbody.appendChild(row); updateSerialNumbers(); calculateGoldLoan();
 }
 
@@ -248,17 +249,22 @@ function updateSerialNumbers() { document.querySelectorAll(".row-sl").forEach((c
 function getGoldArticles() {
   return Array.from(document.querySelectorAll("#gold-table-body tr")).map(row => ({
     description: row.querySelector(".gold-description").value.trim(), purity: row.querySelector(".gold-purity").value,
-    grossWeight: Number(row.querySelector(".gold-gross").value) || 0, stoneWeight: Number(row.querySelector(".gold-stone").value) || 0,
+    grossWeight: weightFieldInGrams(row, ".gold-gross"), stoneWeight: weightFieldInGrams(row, ".gold-stone"),
     netWeight: Number(row.querySelector(".gold-net").value) || 0, ratePerGram: Number(row.querySelector(".gold-rate").value) || 0,
     assessedValue: Number(row.querySelector(".gold-assessed-value").dataset.value) || 0
   }));
 }
 
+function weightFieldInGrams(row, selector) {
+  const value = Number(row.querySelector(selector).value) || 0;
+  return value * (row.querySelector(".gold-weight-unit")?.value === "bhori" ? 11.664 : 1);
+}
+
 function calculateGoldLoan() {
   let grossTotal = 0, netTotal = 0, assessedTotal = 0;
   document.querySelectorAll("#gold-table-body tr").forEach(row => {
-    const gross = Number(row.querySelector(".gold-gross").value) || 0;
-    const stone = Number(row.querySelector(".gold-stone").value) || 0;
+    const gross = weightFieldInGrams(row, ".gold-gross");
+    const stone = weightFieldInGrams(row, ".gold-stone");
     const net = Math.max(0, gross - stone);
     const assessed = net * (Number(row.querySelector(".gold-rate").value) || 0);
     row.querySelector(".gold-net").value = net ? net.toFixed(3) : "";
@@ -376,7 +382,18 @@ async function loadGoldLoanForEdit(id) {
     document.getElementById("goldLoanTenureUnit").value = loan["Loan Tenure Unit"] || "Months";
     updateGoldTenureUnit();
     const articles = JSON.parse(loan["Gold Articles Details"] || "[]");
-    if (articles.length) { document.getElementById("gold-table-body").innerHTML = ""; articles.forEach((article, index) => { if (index) addGoldRow(); else addGoldRow(); const row = document.querySelector("#gold-table-body tr:last-child"); row.querySelector(".gold-description").value = article.description || ""; row.querySelector(".gold-purity").value = article.purity || "22K"; row.querySelector(".gold-gross").value = article.grossWeight || ""; row.querySelector(".gold-stone").value = article.stoneWeight || 0; row.querySelector(".gold-rate").value = article.ratePerGram || ""; }); }
+    if (articles.length) {
+      document.getElementById("gold-table-body").innerHTML = "";
+      articles.forEach(article => {
+        addGoldRow();
+        const row = document.querySelector("#gold-table-body tr:last-child");
+        row.querySelector(".gold-description").value = article.description || "";
+        row.querySelector(".gold-purity").value = article.purity || "22K";
+        row.querySelector(".gold-gross").value = article.grossWeight || "";
+        row.querySelector(".gold-stone").value = article.stoneWeight || 0;
+        row.querySelector(".gold-rate").value = article.ratePerGram || "";
+      });
+    }
     document.querySelector(".gold-page-header h1").innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Gold Loan Customer';
     document.getElementById("cancel-gold-btn").classList.remove("hidden");
     document.getElementById("submit-gold-btn").innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Gold Loan'; calculateGoldLoan();

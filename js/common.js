@@ -1,7 +1,7 @@
 // ---------------- Common Setup (সব পেজে চলবে) ---------------- //
 
 // আপনার Google Apps Script এর আসল /exec URL — echo/temporary URL কখনো এখানে বসাবেন না
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHHcRL8497tugUCSZQ906vaidFU-Wh_OLdZ4RNjtQX1adOaFW72XzZzOmLMh-slLJKqw/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbbBck1AJRNcAKkn-R0JMp24zy6ZiCNclwy3LdyZWaD6GCWA8t6JjjLxilROdkgH-GBQ/exec";
 const APPS_SCRIPT_READ_URLS = [
   APPS_SCRIPT_URL
 ];
@@ -745,6 +745,7 @@ document.addEventListener("DOMContentLoaded", function () {
   addMobileMenuToggle();
   addGroupLoanMenu();
   addGoldLoanSettingMenuLink_();
+  addGoldReturnMenuLink_();
   addIndusindAccountMenu();
   addPersonalLoanMenu();
   setGroupPageContext();
@@ -865,6 +866,31 @@ function addGoldLoanSettingMenuLink_() {
   submenu.appendChild(item);
 }
 
+function addGoldReturnMenuLink_() {
+  const goldEntry = document.querySelector('.sidebar a[href="GoldLoanEntry.html"]');
+  const submenu = goldEntry?.closest(".nav-item")?.querySelector(":scope > .submenu");
+  if (!submenu) return;
+  const currentPath = window.location.pathname.toLowerCase();
+  const parentMenu = goldEntry.closest(".nav-item");
+  const markActive = link => {
+    link.classList.add("active");
+    parentMenu?.classList.add("open");
+    parentMenu?.querySelector(":scope > .nav-link")?.setAttribute("aria-expanded", "true");
+  };
+  if (!submenu.querySelector('a[href="GoldLoanReturn.html"]')) {
+    const item = document.createElement("li");
+    item.innerHTML = '<a href="GoldLoanReturn.html">Gold Return</a>';
+    submenu.appendChild(item);
+  }
+  if (!submenu.querySelector('a[href="GoldLoanReturnHistory.html"]')) {
+    const historyItem = document.createElement("li");
+    historyItem.innerHTML = '<a href="GoldLoanReturnHistory.html">Gold Return History</a>';
+    submenu.appendChild(historyItem);
+  }
+  if (currentPath.endsWith("goldloanreturn.html")) markActive(submenu.querySelector('a[href="GoldLoanReturn.html"]'));
+  if (currentPath.endsWith("goldloanreturnhistory.html")) markActive(submenu.querySelector('a[href="GoldLoanReturnHistory.html"]'));
+}
+
 function addIndusindAccountMenu() {
   const navMenu = document.querySelector(".sidebar .nav-menu");
   if (!navMenu || navMenu.querySelector('[data-indusind-account-menu="true"]')) return;
@@ -942,7 +968,7 @@ function applyAppPermissionUi_() {
   else if (path.endsWith("groupdetails.html")) route = ["group", "view"];
   else if (path.endsWith("goldloansetting.html")) route = ["gold", "edit"];
   else if (path.endsWith("goldloanentry.html")) route = params.has("edit") ? ["gold", "edit"] : ["gold", "create"];
-  else if (path.endsWith("goldloandetails.html") || path.endsWith("goldloanemi.html")) route = ["gold", "view"];
+  else if (path.endsWith("goldloandetails.html") || path.endsWith("goldloanemi.html") || path.endsWith("goldloanreturn.html") || path.endsWith("goldloanreturnhistory.html")) route = ["gold", "view"];
   else if (path.endsWith("personalloanentry.html")) route = params.has("edit") ? ["personal", "edit"] : ["personal", "create"];
   else if (path.endsWith("personalloandetails.html") || path.endsWith("personalloanpayments.html")) route = ["personal", "view"];
   else if (path.endsWith("indusindaccountentry.html")) route = params.has("id") ? ["indusind", "edit"] : ["indusind", "create"];

@@ -48,7 +48,7 @@
                     <ul class="submenu" style="display:block">
                         <li><a href="GoldLoanEntry.html" style="color:#fff">Gold Loan Customer Entry</a></li>
                         <li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li>
-                        <li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan EMI Report</a></li>
+                        <li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan Payment Report</a></li>
                     </ul>
                 </li>
             </ul>
@@ -98,8 +98,9 @@
                                     <th>Sl.</th>
                                     <th>Article</th>
                                     <th>Purity</th>
-                                    <th>Gross Wt. (g)</th>
-                                    <th>Less Stone (g)</th>
+                                      <th>Weight Unit</th>
+                                      <th>Gross Wt.</th>
+                                      <th>Less Stone</th>
                                     <th>Net Wt. (g)</th>
                                     <th>Rate / g (₹)</th>
                                     <th>Assessed Value (₹)</th>
@@ -117,6 +118,7 @@
                                             <option value="21K">21K</option>
                                             <option value="18K">18K</option>
                                         </select></td>
+                                      <td><select class="gold-input gold-weight-unit" aria-label="Weight unit"><option value="g">Gram</option><option value="bhori">Bhori</option></select></td>
                                     <td><input type="number" class="gold-input gold-gross" min="0" step="0.001"
                                             placeholder="0.000"></td>
                                     <td><input type="number" class="gold-input gold-stone" min="0" step="0.001"
@@ -227,8 +229,8 @@
             <div class="gold-camera-actions"><button type="button" class="btn-secondary" data-camera-close>Cancel</button><button type="button" class="btn-primary" id="gold-camera-capture"><i class="fa-solid fa-camera"></i> Capture Photo</button></div>
         </div>
     </div>
-    <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
-    <script src="js/gold_loan.js?v=20261214-drive-photo-proxy-1"></script>
+    <script src="js/common.js?v=20261218-gold-return-menu-1"></script>
+    <script src="js/gold_loan.js?v=20261218-bhori-entry-1"></script>
     <script src="js/metal_rates.js?v=20261026-india-today-chart-1"></script>
     <script src="js/goldLoanEntry.js"></script>
     <script src="js/gold_loan_camera.js"></script>

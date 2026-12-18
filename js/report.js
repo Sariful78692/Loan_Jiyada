@@ -187,7 +187,7 @@ function changeReportType() {
   } else if (currentReportType === "emiPayments") {
     heading.innerText = "EMI Payment Report";
   } else if (currentReportType === "goldEmiPayments") {
-    heading.innerText = "Gold Loan EMI Report";
+    heading.innerText = "Gold Loan Payment Report";
   } else if (currentReportType === "All") {
     heading.innerText = "All Customers Report";
   } else {

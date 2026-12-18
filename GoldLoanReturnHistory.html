@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gold Return History</title>
+  <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
+  <link rel="stylesheet" href="css/customer.css?v=20261214-free-whatsapp-1">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="/css/pwa.css?v=2">
+  <style>
+    .return-history-tools{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin:16px 0}
+    .return-history-tools label{display:grid;gap:6px;color:#475569;font-size:13px;font-weight:700}
+    .return-history-tools input{min-width:min(360px,80vw);padding:11px 13px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+    #gold-return-history-table{overflow:hidden;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 28px #39477712}
+    #gold-return-history-table .data-table{border-collapse:separate!important;border-spacing:0}
+    #gold-return-history-table thead{background:linear-gradient(105deg,#44338c,#5267b4 60%,#39859a);color:#fff}
+    #gold-return-history-table thead th{padding:13px 11px;border:0;color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+    #gold-return-history-table tbody td{padding:12px 10px;border-bottom:1px solid #e9edf5;color:#151515;font-size:12px}
+    #gold-return-history-table tbody tr:nth-child(even){background:#f5f7ff}
+    #gold-return-history-table tbody tr:hover td{background:#eaf7fb}
+    .gold-history-loading{padding:24px!important;text-align:center;color:#52617a!important;font-weight:700}
+    .gold-history-loading i{margin-right:8px;color:#7458d8;font-size:15px}
+    .history-print-button{padding:7px 10px;border:1px solid #c8d8f8;border-radius:8px;background:linear-gradient(110deg,#e8efff,#edf9fb);color:#151515;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
+    .history-print-button:hover{border-color:#8ca9e7;background:#dbe8ff}
+    @media(max-width:650px){.return-history-tools input{min-width:0;width:100%}.return-history-tools label{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="brand"><h2>Loan Management</h2></div>
+      <ul class="nav-menu">
+        <li class="nav-item"><a href="Dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+        <li class="nav-item has-submenu"><a href="#" class="nav-link submenu-toggle"><i class="fa-solid fa-users"></i> RD Customer <i class="fa-solid fa-chevron-down arrow"></i></a><ul class="submenu"><li><a href="CustomerEntry.html">RD Customer Entry</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan">RD Customer Details</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan&amp;mode=collect">RD Collect</a></li><li><a href="CollectionReport.html">Collection Report</a></li></ul></li>
+        <li class="nav-item has-submenu open"><a href="#" class="nav-link submenu-toggle active" aria-expanded="true"><i class="fa-solid fa-coins"></i> Gold Loan <i class="fa-solid fa-chevron-down arrow"></i></a><ul class="submenu" style="display:block"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan Payment Report</a></li><li><a href="GoldLoanReturn.html">Gold Return</a></li><li><a href="GoldLoanReturnHistory.html" class="active" aria-current="page">Gold Return History</a></li></ul></li>
+      </ul>
+    </aside>
+    <main class="main-content"><section class="content-section">
+      <div class="gold-page-header"><div><p class="gold-eyebrow">PLEDGED GOLD RECORDS</p><h1><i class="fa-solid fa-clock-rotate-left"></i> Gold Return History</h1><p>Review returned items, return dates and receipt numbers.</p></div><a href="GoldLoanReturn.html" class="btn-secondary"><i class="fa-solid fa-arrow-rotate-left"></i> Return Gold</a></div>
+      <div class="return-history-tools"><label>Search customer, mobile, loan or receipt<input id="gold-return-history-search" type="search" placeholder="Type a name, mobile, loan ID or receipt number" autocomplete="off"></label></div>
+      <div id="gold-return-history-table" class="table-container" style="overflow-x:auto;background:#fff;padding:0"><table class="data-table gold-details-table" style="width:100%;border-collapse:collapse"><thead><tr><th>Return Date &amp; Time</th><th>Customer</th><th>Mobile</th><th>Loan ID</th><th>Application</th><th>Item</th><th>Purity</th><th>Weight</th><th>Receipt No.</th><th>Note</th><th>Action</th></tr></thead><tbody id="gold-return-history-body"><tr><td colspan="11" class="gold-history-loading"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>Loading return history…</td></tr></tbody></table></div>
+    </section></main>
+  </div>
+  <script src="js/common.js?v=20261218-fast-loader-1"></script><script src="js/gold_loan_return_history.js?v=20261218-table-spinner-2"></script><script src="/js/pwa.js?v=2"></script>
+</body>
+</html>

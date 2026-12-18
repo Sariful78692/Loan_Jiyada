@@ -15,7 +15,15 @@ function setDashboardLoadStatus(message, showRetry = false) {
   if (!status) return;
   status.hidden = !message;
   status.replaceChildren();
-  if (message) status.append(document.createTextNode(message));
+  if (message) {
+    if (/^(Loading|Retrying) dashboard data/.test(message)) {
+      const spinner = document.createElement("span");
+      spinner.className = "dashboard-loading-spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      status.append(spinner);
+    }
+    status.append(document.createTextNode(message));
+  }
   if (showRetry) {
     const retry = document.createElement("button");
     retry.type = "button";
@@ -60,13 +68,24 @@ async function loadDashboardData() {
 
     updateDashboardCharts(activeCustomers, activeGoldLoans.length, activeGroupLoanCustomers);
     updateRDLoanMetrics(activeCustomers, allCollections);
+    updateGoldLoanOverview(activeGoldLoans, data.gold_emi_payments || []);
+    if (hasAppPermission("gold", "view")) {
+      fetchAppData("gold_emi_report").then(goldData => {
+        const loans = (goldData.gold_loans || []).filter(loan => {
+          const status = String(loan.Status || "").trim().toLowerCase();
+          return status !== "disabled" && status !== "closed";
+        });
+        updateGoldLoanOverview(loans, goldData.gold_emi_payments || []);
+      }).catch(error => console.warn("Could not load Gold Loan overview details.", error));
+    }
 
-    fetchAppData("personal_loan_entries").then(result => {
+    Promise.all([fetchAppData("personal_loan_entries"), fetchAppData("personal_loan_payments")]).then(([result, paymentResult]) => {
       const personalLoans = result.personal_loan_entries || [];
       const activePersonalLoans = personalLoans.filter(loan => {
         const status = String(loan.Status || "active").trim().toLowerCase();
         return status !== "disabled" && status !== "closed";
       });
+      updatePersonalLoanOverview(activePersonalLoans, paymentResult.personal_loan_payments || []);
       const count = document.getElementById("count-personal-loan");
       if (count) count.textContent = activePersonalLoans.length;
       const totalActiveCount = document.getElementById("count-total");
@@ -84,6 +103,61 @@ async function loadDashboardData() {
       : `Could not load dashboard data: ${err?.message || "Unknown error."}`;
     setDashboardLoadStatus(detail, true);
   }
+}
+
+function updatePersonalLoanOverview(loans, payments) {
+  const activeIds = new Set(loans.map(loan => String(loan.ID || loan["Loan ID"] || "").trim()));
+  const paidByLoan = new Map();
+  payments.forEach(payment => {
+    const id = String(payment.loanId || payment["Loan ID"] || "").trim();
+    if (!id || !activeIds.has(id)) return;
+    paidByLoan.set(id, (paidByLoan.get(id) || 0) + (Number(payment.amount ?? payment.Amount ?? 0) || 0));
+  });
+  let loanTotal = 0, paidTotal = 0, dueTotal = 0;
+  loans.forEach(loan => {
+    const id = String(loan.ID || loan["Loan ID"] || "").trim();
+    const principal = Number(loan["Disbursement Amount"] || 0) || 0;
+    const totalPayable = Number(loan["Total Payment"] || principal) || principal;
+    const paid = paidByLoan.get(id) || 0;
+    loanTotal += principal;
+    paidTotal += paid;
+    dueTotal += Math.max(0, totalPayable - paid);
+  });
+  const money = amount => `₹ ${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  [["total-personal-loan-amount", loanTotal], ["total-personal-loan-paid", paidTotal], ["total-personal-loan-due", dueTotal]].forEach(([id, amount]) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = money(amount);
+  });
+}
+
+function updateGoldLoanOverview(loans, payments) {
+  const activeLoans = loans.filter(loan => String(loan.Status || "active").trim().toLowerCase() !== "closed");
+  const paidByLoan = new Map();
+  const principalPaidByLoan = new Map();
+  payments.forEach(payment => {
+    const id = String(payment["Loan ID"] || payment["Gold Loan ID"] || payment.ID || "").trim();
+    const total = Number(payment["Total Paid"] ?? payment.Amount ?? payment["EMI Amount"] ?? 0) || 0;
+    if (id) {
+      paidByLoan.set(id, (paidByLoan.get(id) || 0) + total);
+      principalPaidByLoan.set(id, (principalPaidByLoan.get(id) || 0) + (Number(payment["Principal Paid"] || 0) || 0));
+    }
+  });
+  let loanTotal = 0, paidTotal = 0, dueTotal = 0;
+  activeLoans.forEach(loan => {
+    const id = String(loan.ID || loan["Loan ID"] || "").trim();
+    const principal = Number(loan["Loan Amount Requested"] || 0) || 0;
+    const paid = paidByLoan.get(id) || 0;
+    const isDaily = String(loan["Repayment Method"] || "").toLowerCase().includes("daily");
+    const due = isDaily
+      ? Math.max(0, Number(loan["Outstanding Principal"] ?? (principal - (principalPaidByLoan.get(id) || 0))) || 0) + Math.max(0, Number(loan["Accrued Interest Balance"] || 0) || 0)
+      : Math.max(0, (Number(loan["Total Payable"] || principal) || principal) - paid);
+    loanTotal += principal;
+    paidTotal += paid;
+    dueTotal += due;
+  });
+  const money = amount => `₹ ${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const values = [["total-gold-loan-amount", loanTotal], ["total-gold-loan-paid", paidTotal], ["total-gold-loan-due", dueTotal]];
+  values.forEach(([id, amount]) => { const element = document.getElementById(id); if (element) element.textContent = money(amount); });
 }
 
 // ============================================================

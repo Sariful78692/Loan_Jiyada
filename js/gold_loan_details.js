@@ -1,6 +1,8 @@
 let goldLoans = [];
 let goldEmiPayments = [];
+let goldReturns = [];
 let selectedGoldLoan = null;
+let selectedGoldReturnLoan = null;
 let goldLoanCurrentPage = 1;
 
 const goldMoney = value => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -40,7 +42,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("gold-loan-details-body").addEventListener("load", finishGoldPhotoLoad, true);
   document.getElementById("gold-loan-details-body").addEventListener("error", finishGoldPhotoLoad, true);
   document.getElementById("gold-emi-form").addEventListener("submit", submitGoldEmiPayment);
+  document.getElementById("gold-return-form").addEventListener("submit", submitGoldReturn);
   ["gold-emi-close", "gold-emi-cancel"].forEach(id => document.getElementById(id).addEventListener("click", closeGoldEmiModal));
+  ["gold-return-close", "gold-return-cancel"].forEach(id => document.getElementById(id).addEventListener("click", closeGoldReturnModal));
   ["gold-emi-start", "gold-emi-end"].forEach(id => document.getElementById(id).addEventListener("change", updateGoldEmiPreview));
 });
 
@@ -51,6 +55,7 @@ async function loadGoldLoanCustomers() {
     const data = await fetchAppData("gold_emi_report");
     goldLoans = data.gold_loans || [];
     goldEmiPayments = normalizeGoldLoanPayments(data.gold_emi_payments || [], data.collections || []);
+    goldReturns = data.gold_returns || [];
     renderGoldLoanCustomers();
 
   } catch (error) {
@@ -122,6 +127,7 @@ function renderGoldLoanCustomers() {
       <td>${goldHtml(loan.Status || "Active")}${isEmi ? `<small class="gold-emi-count">${emiCount}/${Number(loan["Loan Tenure"] || 0)} EMI paid</small>` : ""}</td>
       <td class="gold-row-actions">
         <button class="gold-action gold-print" type="button" data-action="print" data-id="${id}" title="Print application" aria-label="Print application"><i class="fa-solid fa-print"></i></button>
+        ${!window.hasAppPermission || window.hasAppPermission("gold", "edit") ? `<button class="gold-action gold-return" type="button" data-action="return" data-id="${id}" title="Return pledged gold" aria-label="Return pledged gold"><i class="fa-solid fa-arrow-rotate-left"></i></button>` : ""}
         ${!window.hasAppPermission || window.hasAppPermission("gold", "edit") ? `<a class="gold-action gold-edit" href="GoldLoanEntry.html?edit=${encodeURIComponent(loan.ID)}" title="Edit"><i class="fa-solid fa-pen"></i></a>` : ""}
         ${!window.hasAppPermission || window.hasAppPermission("gold", "delete") ? `<button class="gold-action gold-delete" type="button" data-action="delete" data-id="${id}" title="Delete"><i class="fa-solid fa-trash"></i></button>` : ""}
       </td>
@@ -181,7 +187,77 @@ async function handleGoldTableAction(event) {
     return;
   }
   if (button.dataset.action === "pay") openGoldEmiModal(loan);
+  if (button.dataset.action === "return") openGoldReturnModal(loan);
   if (button.dataset.action === "delete") await deleteGoldLoan(loan.ID);
+}
+
+function getGoldLoanArticles(loan) {
+  try { const articles = JSON.parse(loan["Gold Articles Details"] || "[]"); return Array.isArray(articles) ? articles : []; }
+  catch (_) { return []; }
+}
+
+function loanGoldReturns(loan) {
+  return goldReturns.filter(item => String(item["Loan ID"] || "") === String(loan.ID));
+}
+
+function openGoldReturnModal(loan) {
+  selectedGoldReturnLoan = loan;
+  const returns = loanGoldReturns(loan);
+  const returnedIndexes = new Set(returns.map(item => Number(item["Article Index"])));
+  const articles = getGoldLoanArticles(loan);
+  const date = new Date();
+  document.getElementById("gold-return-date").value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  document.getElementById("gold-return-note").value = "";
+  document.getElementById("gold-return-customer").textContent = `${loan["Borrower Name"] || "Customer"} · ID ${loan.ID}`;
+  const options = articles.map((article, index) => {
+    const isReturned = returnedIndexes.has(index);
+    const details = `${article.description || `Article ${index + 1}`} · ${article.purity || ""} · ${Number(article.netWeight || 0).toFixed(3)} g`;
+    return `<label class="gold-return-option"><input type="checkbox" name="gold-return-article" value="${index}" ${isReturned ? "disabled" : ""}><span>${goldHtml(details)}${isReturned ? " (Already returned)" : ""}</span></label>`;
+  }).join("");
+  document.getElementById("gold-return-articles").innerHTML = options || "No pledged gold articles found on this record.";
+  const history = returns.map(item => `${item["Return Date"] || ""} · ${item["Article Description"] || `Article ${Number(item["Article Index"]) + 1}`} · ${Number(item["Net Weight (g)"] || 0).toFixed(3)} g · Receipt ${item["Receipt ID"] || ""}`).join("\n");
+  document.getElementById("gold-return-history").textContent = history ? `Previous returns:\n${history}` : "No gold has been returned yet.";
+  document.getElementById("gold-return-modal").classList.remove("hidden");
+}
+
+function closeGoldReturnModal() {
+  document.getElementById("gold-return-modal").classList.add("hidden");
+  selectedGoldReturnLoan = null;
+}
+
+async function submitGoldReturn(event) {
+  event.preventDefault();
+  const loan = selectedGoldReturnLoan;
+  if (!loan) return;
+  const articleIndexes = Array.from(document.querySelectorAll("input[name='gold-return-article']:checked"), input => Number(input.value));
+  if (!articleIndexes.length) return alert("Select at least one pledged gold article to return.");
+  const returnDate = document.getElementById("gold-return-date").value;
+  if (!returnDate) return alert("Select the return date.");
+  const receiptWindow = window.open("", "_blank", "width=700,height=750");
+  if (!receiptWindow) return alert("Please allow pop-ups to print the gold return receipt.");
+  const button = document.getElementById("gold-return-submit");
+  button.disabled = true;
+  button.textContent = "Saving return…";
+  try {
+    const response = await postAppData({ action: "record_gold_return", loanId: loan.ID, articleIndexes, returnDate, note: document.getElementById("gold-return-note").value.trim() });
+    const result = await response.json();
+    if (result.status !== "success") throw new Error(result.message || "Gold return could not be saved.");
+    closeGoldReturnModal();
+    printGoldReturnReceipt(receiptWindow, result);
+    await loadGoldLoanCustomers();
+  } catch (error) {
+    receiptWindow.close();
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Return & Print Receipt";
+  }
+}
+
+function printGoldReturnReceipt(popup, receipt) {
+  const rows = (receipt.items || []).map(item => `<tr><td>${goldHtml(item.description)}</td><td>${goldHtml(item.purity || "—")}</td><td>${Number(item.netWeight || 0).toFixed(3)} g</td></tr>`).join("");
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Gold Return Receipt</title><style>body{font:15px Arial,sans-serif;color:#172033;padding:30px;max-width:650px;margin:auto}.head{border-bottom:3px solid #b8860b;padding-bottom:14px;display:flex;justify-content:space-between}h1{margin:0;color:#805b08;font-size:24px}.muted{color:#64748b;font-size:13px}table{border-collapse:collapse;width:100%;margin:22px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #dbe3ed}.note{margin-top:16px}@media print{body{padding:0}}</style></head><body><div class="head"><div><h1>Gold Return Receipt</h1><div class="muted">Loan Management</div></div><div class="muted">Receipt: ${goldHtml(receipt.receiptId)}<br>Returned: ${goldHtml(receipt.returnDate)}</div></div><p>Customer: <strong>${goldHtml(receipt.customerName)}</strong><br>Application: ${goldHtml(receipt.applicationNo)} · ID: ${goldHtml(receipt.loanId)}</p><table><thead><tr><th>Article</th><th>Purity</th><th>Net weight</th></tr></thead><tbody>${rows}</tbody></table><p><strong>Total returned articles:</strong> ${Number(receipt.items?.length || 0)}</p><p class="note">Note: ${goldHtml(receipt.note || "—")}</p><p class="muted">This is a computer-generated gold return receipt.</p><script>window.onload=()=>window.print();</script></body></html>`);
+  popup.document.close();
 }
 
 function showGoldPhotoPreview(event) {

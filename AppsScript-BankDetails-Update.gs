@@ -210,8 +210,7 @@ function doGet(e) {
   return jsonResponse(filterDashboardDataForPermissions_(JSON.parse(finalOutput), readContext));
 }
 
-// Dashboard-only reads skip closed collections and Gold EMI history, which the
-// dashboard never uses. Keep this cache separate from the full page data cache.
+// Dashboard summary includes Gold EMI totals for the Gold Loan overview.
 function doGetDashboardSummary_(readContext) {
   var cache = CacheService.getScriptCache();
   var cached = getChunkedCacheText_(cache, "dashboard_summary_v1");
@@ -230,7 +229,7 @@ function doGetDashboardSummary_(readContext) {
     collections: readReportCollections_(ss, timezone, false),
     gold_loans: readReportSheet_(getOrCreateGoldSheet(ss), timezone),
     closed_collections: [],
-    gold_emi_payments: []
+    gold_emi_payments: readReportSheet_(getOrCreateGoldEmiPaymentsSheet(ss), timezone)
   };
   try { putChunkedCacheText_(cache, "dashboard_summary_v1", JSON.stringify(data), 180); } catch (cacheError) {}
   return jsonResponse(filterDashboardDataForPermissions_(data, readContext));
@@ -303,6 +302,7 @@ function doGetGoldEmiReportData() {
     return {
       gold_loans: readReportSheet_(ss.getSheetByName("Gold_Loans"), timezone),
       gold_emi_payments: readReportSheet_(ss.getSheetByName("Gold_Loan_EMI_Payments"), timezone),
+      gold_returns: readGoldReturns_(ss.getSheetByName("Gold_Loan_Returns"), timezone),
       collections: readReportCollections_(ss, timezone, true),
       gold_over30_day_fine_rate: readAppLogoSettings_(ss).over30DayFineRate
     };
@@ -353,6 +353,21 @@ function readReportSheet_(sheet, timezone) {
     headers.forEach(function(header, index) {
       var value = row[index];
       if (value instanceof Date) value = Utilities.formatDate(value, timezone, "yyyy-MM-dd");
+      item[header] = value;
+    });
+    return item;
+  });
+}
+
+function readGoldReturns_(sheet, timezone) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var values = sheet.getDataRange().getValues();
+  var headers = values[0].map(function(header) { return String(header).trim(); });
+  return values.slice(1).map(function(row) {
+    var item = {};
+    headers.forEach(function(header, index) {
+      var value = row[index];
+      if (value instanceof Date) value = Utilities.formatDate(value, timezone, header === "Timestamp" ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd");
       item[header] = value;
     });
     return item;
@@ -1023,6 +1038,12 @@ function doPost(e) {
       var deletedGoldLoan = deleteGoldLoanRecord(goldSheet, data.id);
       if (deletedGoldLoan) clearDashboardCache();
       return ContentService.createTextOutput(JSON.stringify({ status: deletedGoldLoan ? "success" : "error", message: deletedGoldLoan ? "" : "Gold loan not found" })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    else if (data.action === "record_gold_return") {
+      var goldReturnResult = recordGoldReturn(ss, goldSheet, data);
+      if (goldReturnResult.status === "success") clearDashboardCache();
+      return jsonResponse(goldReturnResult);
     }
 
     else if (data.action === "record_gold_emi_payment") {
@@ -1720,6 +1741,85 @@ function getOrCreateGoldEmiPaymentsSheet(ss) {
   return sheet;
 }
 
+function getOrCreateGoldReturnsSheet_(ss) {
+  var sheet = ss.getSheetByName("Gold_Loan_Returns");
+  if (!sheet) {
+    sheet = ss.insertSheet("Gold_Loan_Returns");
+  }
+  if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+    sheet.appendRow(["Return ID", "Receipt ID", "Loan ID", "Application No", "Customer Name", "Article Index", "Article Description", "Purity", "Net Weight (g)", "Return Date", "Return Time", "Note", "Timestamp"]);
+    sheet.getRange(1, 1, 1, 13).setFontWeight("bold");
+  }
+  return sheet;
+}
+
+function recordGoldReturn(ss, goldSheet, data) {
+  var loanId = String(data.loanId || "").trim();
+  var indexes = Array.isArray(data.articleIndexes) ? data.articleIndexes.map(Number) : [];
+  var returnDate = parseGoldLoanDate(data.returnDate);
+  if (!loanId || !indexes.length || indexes.some(function(index) { return !Number.isInteger(index) || index < 0; }) || new Set(indexes).size !== indexes.length) {
+    return { status: "error", message: "Select one or more valid pledged gold items." };
+  }
+  if (!returnDate || goldLoanDateIso(returnDate) !== String(data.returnDate || "")) return { status: "error", message: "Choose a valid return date." };
+  if (goldLoanDateIso(returnDate) < goldLoanDateIso(new Date())) return { status: "error", message: "Past return dates cannot be used." };
+  var returnTime = String(data.returnTime || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "HH:mm")).trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(returnTime)) return { status: "error", message: "Choose a valid return time." };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { status: "error", message: "Another gold return is being saved. Please try again." };
+  try {
+    var loanValues = goldSheet.getDataRange().getValues();
+    if (loanValues.length < 2) return { status: "error", message: "Gold Loan was not found." };
+    var loanHeaders = loanValues[0].map(function(header) { return String(header).trim(); });
+    var idColumn = loanHeaders.indexOf("ID"), loanRow = null;
+    for (var row = 1; row < loanValues.length; row++) {
+      if (idColumn >= 0 && String(loanValues[row][idColumn]).trim() === loanId) { loanRow = loanValues[row]; break; }
+    }
+    if (!loanRow) return { status: "error", message: "Gold Loan was not found." };
+    var loan = {};
+    loanHeaders.forEach(function(header, column) { loan[header] = loanRow[column]; });
+    var articles;
+    try { articles = JSON.parse(String(loan["Gold Articles Details"] || "[]")); } catch (_) { articles = []; }
+    if (!Array.isArray(articles) || !articles.length || indexes.some(function(index) { return index >= articles.length; })) {
+      return { status: "error", message: "The selected gold item was not found on this loan." };
+    }
+
+    var returnsSheet = getOrCreateGoldReturnsSheet_(ss);
+    var returnHeaders = returnsSheet.getRange(1, 1, 1, returnsSheet.getLastColumn()).getValues()[0].map(function(header) { return String(header).trim(); });
+    var missingHeaders = ["Return ID", "Receipt ID", "Loan ID", "Application No", "Customer Name", "Article Index", "Article Description", "Purity", "Net Weight (g)", "Return Date", "Return Time", "Note", "Timestamp"].filter(function(header) { return returnHeaders.indexOf(header) < 0; });
+    if (missingHeaders.length) {
+      returnsSheet.getRange(1, returnHeaders.length + 1, 1, missingHeaders.length).setValues([missingHeaders]);
+      returnsSheet.getRange(1, returnHeaders.length + 1, 1, missingHeaders.length).setFontWeight("bold");
+      returnHeaders = returnHeaders.concat(missingHeaders);
+    }
+    var existingValues = returnsSheet.getDataRange().getValues();
+    var existingLoanColumn = returnHeaders.indexOf("Loan ID"), existingIndexColumn = returnHeaders.indexOf("Article Index");
+    var alreadyReturned = {};
+    for (var existingRow = 1; existingRow < existingValues.length; existingRow++) {
+      if (existingLoanColumn >= 0 && existingIndexColumn >= 0 && String(existingValues[existingRow][existingLoanColumn] || "").trim() === loanId) alreadyReturned[Number(existingValues[existingRow][existingIndexColumn])] = true;
+    }
+    if (indexes.some(function(index) { return alreadyReturned[index]; })) return { status: "error", message: "At least one selected item has already been returned. Refresh the page and try again." };
+
+    var receiptId = "GRET-" + new Date().getTime() + "-" + Utilities.getUuid().slice(0, 8);
+    var note = String(data.note || "").trim().slice(0, 300);
+    var receiptItems = indexes.map(function(index, itemNumber) {
+      var article = articles[index] || {};
+      var item = { description: String(article.description || ("Item " + (index + 1))), purity: String(article.purity || ""), netWeight: Number(article.netWeight || 0) };
+      var record = {
+        "Return ID": receiptId + "-" + (itemNumber + 1), "Receipt ID": receiptId, "Loan ID": loanId,
+        "Application No": loan["Application No"] || "", "Customer Name": loan["Borrower Name"] || "",
+        "Article Index": index, "Article Description": item.description, "Purity": item.purity,
+        "Net Weight (g)": item.netWeight, "Return Date": goldLoanDateIso(returnDate), "Return Time": returnTime, "Note": note, "Timestamp": new Date()
+      };
+      returnsSheet.appendRow(returnHeaders.map(function(header) { return Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ""; }));
+      return item;
+    });
+    return { status: "success", receiptId: receiptId, loanId: loanId, applicationNo: loan["Application No"] || "", customerName: loan["Borrower Name"] || "", mobileNo: loan["Mobile No"] || "", returnDate: goldLoanDateIso(returnDate), returnTime: returnTime, note: note, items: receiptItems };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function parseGoldLoanDate(value) {
   if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
   var text = String(value || "").trim();
@@ -2286,6 +2386,7 @@ function permissionForPost_(ss, data) {
   else if (action === "create_gold_loan") module = "gold", permission = "create";
   else if (action === "update_gold_loan") module = "gold", permission = "edit";
   else if (action === "delete_gold_loan") module = "gold", permission = "delete";
+  else if (action === "record_gold_return") module = "gold", permission = "edit";
   else if (["record_gold_emi_payment", "record_gold_emi_installment", "record_gold_daily_interest_payment"].indexOf(action) >= 0) module = "gold", permission = "collect";
   else if (action === "save_personal_loan") module = "personal", permission = String(data.id || "").trim() ? "edit" : "create";
   else if (action === "delete_personal_loan") module = "personal", permission = "delete";

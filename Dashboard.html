@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - Loan Management</title>
     <link rel="stylesheet" href="css/common.css?v=20261211-mobile-account-actions-2">
-  <link rel="stylesheet" href="css/dashboard.css?v=20261130-reference-charts-3">
+  <link rel="stylesheet" href="css/dashboard.css?v=20261218-overview-borders-1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +42,7 @@
         </li>
         <li class="nav-item has-submenu">
           <a href="#" class="nav-link submenu-toggle"><i class="fa-solid fa-coins"></i> Gold Loan <i class="fa-solid fa-chevron-down arrow"></i></a>
-          <ul class="submenu"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan EMI Report</a></li></ul>
+          <ul class="submenu"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan Payment Report</a></li></ul>
         </li>
       </ul>
     </aside>
@@ -79,15 +79,8 @@
         </div>
         <div id="dashboard-load-status" class="dashboard-load-status" role="status" aria-live="polite" hidden></div>
 
-        <section class="group-loan-overview dashboard-panel" aria-labelledby="group-loan-overview-title">
-          <div class="group-loan-overview-header">
-            <h2 id="group-loan-overview-title">Group Loan Overview</h2>
-            <div class="group-customer-total"><span>Total Group Customers</span><strong id="group-customer-total">0</strong></div>
-          </div>
-          <div id="group-loan-breakdown" class="group-loan-breakdown" aria-live="polite"></div>
-        </section>
-
         <!-- 🟢 RD Loan Box (এর ভেতরে ৩টি কার্ড থাকবে) -->
+        <div class="dashboard-overview-grid">
         <div class="rd-overview-panel" style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 30px; margin-top: 30px;">
             <h2 style="margin: 0 0 15px 5px; font-size: 18px; color: #0284c7; border-left: 4px solid #0ea5e9; padding-left: 10px;">RD Overview</h2>
             
@@ -110,6 +103,33 @@
             </div>
         </div>
 
+        <section class="rd-overview-panel gold-overview-panel" aria-labelledby="gold-overview-title">
+          <h2 id="gold-overview-title">Gold Loan Overview</h2>
+          <div class="gold-overview-cards">
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-coins"></i> Active Loan Amount</h3><p id="total-gold-loan-amount">₹ 0.00</p></div>
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-hand-holding-dollar"></i> Total Payment</h3><p id="total-gold-loan-paid">₹ 0.00</p></div>
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-file-invoice-dollar"></i> Outstanding Due</h3><p id="total-gold-loan-due">₹ 0.00</p></div>
+          </div>
+        </section>
+
+        <section class="rd-overview-panel gold-overview-panel personal-overview-panel" aria-labelledby="personal-overview-title">
+          <h2 id="personal-overview-title">Personal Loan Overview</h2>
+          <div class="gold-overview-cards">
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-hand-holding-dollar"></i> Total Loan Amount</h3><p id="total-personal-loan-amount">₹ 0.00</p></div>
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-money-bill-transfer"></i> Total Payment</h3><p id="total-personal-loan-paid">₹ 0.00</p></div>
+            <div class="gold-overview-card"><h3><i class="fa-solid fa-file-invoice-dollar"></i> Outstanding Due</h3><p id="total-personal-loan-due">₹ 0.00</p></div>
+          </div>
+        </section>
+
+        <section class="group-loan-overview dashboard-panel" aria-labelledby="group-loan-overview-title">
+          <div class="group-loan-overview-header">
+            <h2 id="group-loan-overview-title">Group Loan Overview</h2>
+            <div class="group-customer-total"><span>Total Group Customers</span><strong id="group-customer-total">0</strong></div>
+          </div>
+          <div id="group-loan-breakdown" class="group-loan-breakdown" aria-live="polite"></div>
+        </section>
+        </div>
+
         <!-- Charts Container -->
         <div class="charts-container">
           <div class="chart-card">
@@ -130,7 +150,7 @@
     </main>
   </div>
   <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
-  <script src="js/dashboard.js?v=20261211-dashboard-payload-1"></script>
+  <script src="js/dashboard.js?v=20261218-personal-overview-1"></script>
   <script src="/js/pwa.js?v=2"></script>
 </body>
 </html>

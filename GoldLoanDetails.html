@@ -7,7 +7,7 @@
     <title>Gold Loan Customers</title>
     <link rel="stylesheet" href="css/common.css?v=20261130-unified-indigo-theme-1">
     <link rel="stylesheet" href="css/customer.css">
-    <style>.gold-details-table .gold-id-cell{font-weight:700;white-space:nowrap;color:#805b08}</style>
+    <style>.gold-details-table .gold-id-cell{font-weight:700;white-space:nowrap;color:#805b08}.gold-return-articles{display:grid;gap:8px;max-height:220px;overflow:auto;padding:10px;border:1px solid #dbe3ed;border-radius:8px}.gold-return-option{display:flex;gap:9px;align-items:flex-start}.gold-return-history{font-size:13px;color:#475569;white-space:pre-line}.gold-modal-card textarea{width:100%;resize:vertical}</style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
@@ -28,7 +28,7 @@
                     <ul class="submenu"><li><a href="CustomerEntry.html">RD Customer Entry</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan">RD Customer Details</a></li><li><a href="CustomerDetails.html?loan=RD%20Loan&amp;mode=collect">RD Collect</a></li><li><a href="CollectionReport.html">Collection Report</a></li></ul>
                 </li>
                 <li class="nav-item has-submenu open"><a href="#" class="nav-link submenu-toggle active"><i class="fa-solid fa-coins"></i> Gold Loan <i class="fa-solid fa-chevron-down arrow"></i></a>
-                    <ul class="submenu" style="display:block"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html" style="color:#fff">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan EMI Report</a></li></ul>
+                    <ul class="submenu" style="display:block"><li><a href="GoldLoanEntry.html">Gold Loan Customer Entry</a></li><li><a href="GoldLoanDetails.html" style="color:#fff">Gold Loan Customer Details</a></li><li><a href="GoldLoanEMI.html">Pay Gold Loan EMI</a></li><li><a href="GoldLoanReport.html">Gold Loan Payment Report</a></li></ul>
                 </li>
             </ul>
         </aside>
@@ -63,9 +63,22 @@
                 <button type="button" id="gold-emi-cancel" class="btn-secondary">Cancel</button></div>
         </form>
     </div>
+    <div id="gold-return-modal" class="gold-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gold-return-title">
+        <form id="gold-return-form" class="gold-modal-card">
+            <button type="button" id="gold-return-close" class="gold-modal-close" aria-label="Close">&times;</button>
+            <h2 id="gold-return-title">Return Pledged Gold</h2>
+            <p id="gold-return-customer"></p>
+            <label>Return date <input id="gold-return-date" type="date" required></label>
+            <div id="gold-return-articles" class="gold-return-articles"></div>
+            <label>Note (optional) <textarea id="gold-return-note" rows="2" maxlength="300"></textarea></label>
+            <p id="gold-return-history" class="gold-return-history"></p>
+            <div class="gold-modal-actions"><button type="submit" id="gold-return-submit" class="btn-primary">Save Return & Print Receipt</button>
+                <button type="button" id="gold-return-cancel" class="btn-secondary">Cancel</button></div>
+        </form>
+    </div>
     <div id="gold-photo-preview" class="gold-photo-preview" aria-hidden="true"><img alt="Photo preview"></div>
     <script src="js/common.js?v=20261130-purple-account-actions-1"></script>
-    <script src="js/gold_loan_details.js?v=20261106-screenshot-match-1"></script>
+    <script src="js/gold_loan_details.js?v=20261218-partial-gold-return-1"></script>
   <script src="/js/pwa.js?v=2"></script>
 </body>
 </html>
